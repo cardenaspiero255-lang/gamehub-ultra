@@ -714,7 +714,7 @@ val key = prefix +
 
     def test_epic_origin_string_operand_without_jacoco_counter_is_structural(self) -> None:
         report = ET.fromstring(
-            '<report><package name="com/example"><sourcefile name="StoreConnectionActivity.kt">'
+            '<report><package name="com/example/store"><sourcefile name="StoreConnectionActivity.kt">'
             '<line nr="1" mi="0" ci="1"/>'
             '</sourcefile></package></report>'
         )
