@@ -354,6 +354,14 @@ def _multiline_expression_continuation_lines(
         following = _next_nonblank(source_lines, index)
         previous = _previous_nonblank(source_lines, index)
         if (
+            previous.endswith("+")
+            and re.fullmatch(r'"(?:[^"\\]|\\.)*"\\s*\\+\\s*', stripped)
+        ):
+            # Continued string-literal operands have no independent JVM instruction;
+            # the enclosing concatenation/call remains executable and is still gated.
+            structural.add(index + 1)
+            continue
+        if (
             previous.endswith(("(", "="))
             and re.fullmatch(
                 r'[A-Za-z_][A-Za-z0-9_.]*\s*\+\s*"(?:[^"\\]|\\.)*"\s*\+\s*',
