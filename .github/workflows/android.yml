@@ -264,8 +264,24 @@ jobs:
             fi
 
             retryable=false
-            if grep -Fq "repo.maven.apache.org" "$attempt_log" && \
-               grep -Fq "Received status code 429 from server: Too Many Requests" "$attempt_log"; then
+            # Robolectric may surface Maven throttling as a Java IOException
+            # or a Gradle resource error. Recognize only the two configured hosts.
+            if grep -Eq 'HTTP response code: 429 for URL: https://(repo\\.maven\\.apache\\.org/maven2|maven-central\\.storage-download\\.googleapis\\.com/maven2)/' "$attempt_log"; then
+              retryable=true
+            elif awk '
+              /Could not get resource .*https:\/\/(repo\.maven\.apache\.org\/maven2|maven-central\.storage-download\.googleapis\.com\/maven2)\// {
+                pending_robolectric_resource = 1
+                next
+              }
+              pending_robolectric_resource && /Received status code 429 from server: Too Many Requests/ {
+                matched = 1
+                exit
+              }
+              pending_robolectric_resource && /Could not get resource/ {
+                pending_robolectric_resource = 0
+              }
+              END { exit !matched }
+            ' "$attempt_log"; then
               retryable=true
             fi
             if grep -Eq 'Could not find org[.]robolectric:robolectric:4[.]17[.]|Could not find org[.]mockito:mockito-core:5[.]14[.]2[.]' "$attempt_log"; then
