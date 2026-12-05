@@ -266,7 +266,7 @@ jobs:
             retryable=false
             # Robolectric may surface Maven throttling as a Java IOException
             # or a Gradle resource error. Recognize only the two configured hosts.
-            if grep -Eq 'HTTP response code: 429 for URL: https://(repo\\.maven\\.apache\\.org/maven2|maven-central\\.storage-download\\.googleapis\\.com/maven2)/' "$attempt_log"; then
+            if grep -Eq 'HTTP response code: 429 for URL: https://(repo\.maven\.apache\.org/maven2|maven-central\.storage-download\.googleapis\.com/maven2)/' "$attempt_log"; then
               retryable=true
             elif awk '
               /Could not get resource .*https:\/\/(repo\.maven\.apache\.org\/maven2|maven-central\.storage-download\.googleapis\.com\/maven2)\// {
