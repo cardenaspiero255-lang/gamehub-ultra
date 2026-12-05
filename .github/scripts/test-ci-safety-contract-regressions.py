@@ -45,7 +45,7 @@ def robolectric_mirror_contract_cases() -> None:
     mirror_url = "https://maven-central.storage-download.googleapis.com/maven2/"
 
     resolution = settings.split("dependencyResolutionManagement", 1)[1]
-    repositories = resolution.split("repositories {", 1)[1].split("\\n    }", 1)[0]
+    repositories = resolution.split("repositories {", 1)[1].split("\n    }", 1)[0]
     mirror_index = repositories.find('maven("' + mirror_url + '")')
     central_index = repositories.find("mavenCentral()")
     if mirror_index < 0 or central_index < 0 or mirror_index > central_index:
