@@ -73,6 +73,12 @@ case "$MOCK_CASE" in
     echo "Received status code 429 from server: Too Many Requests" >&2
     exit 42
     ;;
+  java429)
+    if [ "$attempt" -eq 1 ]; then
+      echo "java.io.IOException: Server returned HTTP response code: 429 for URL: https://repo.maven.apache.org/maven2/org/robolectric/android-all-instrumented/14-robolectric-10818077-i7/android-all-instrumented-14-robolectric-10818077-i7.jar" >&2
+      exit 42
+    fi
+    ;;
   buildfailure)
     echo "Compilation failed" >&2
     exit 24
@@ -94,6 +100,7 @@ printf '%s\n' "$*" >> "$MOCK_SLEEP_CALLS"
 '''
     for scenario, expected_status, expected_attempts, expected_sleeps in (
         ("transient", 0, 2, 1),
+        ("java429", 0, 2, 1),
         ("always429", 42, 3, 2),
         ("buildfailure", 24, 1, 0),
         ("other429", 19, 1, 0),
