@@ -712,28 +712,7 @@ val key = prefix +
         )
         self.assertEqual(stats.unmapped_files, ())
 
-    def test_epic_origin_string_operand_without_jacoco_counter_is_structural(self) -> None:
-        report = ET.fromstring(
-            '<report><package name="com/example/store"><sourcefile name="StoreConnectionActivity.kt">'
-            '<line nr="1" mi="0" ci="1"/>'
-            '</sourcefile></package></report>'
-        )
-        path = "app/src/main/java/com/example/store/StoreConnectionActivity.kt"
-        source = """webView.loadUrl(
-    EpicConstants.EPIC_WEB_ORIGIN + "/id/login" +
-        "?redirectUrl=" + redirect +
-        "&state=" + Uri.encode(state)
-)
-"""
-        stats = gate.calculate_patch_line_coverage(
-            report,
-            {path: {1, 2, 3, 4, 5}},
-            {path: source},
-        )
-        self.assertEqual(stats.unmapped_files, ())
-        self.assertEqual((stats.covered, stats.executable), (1, 1))
-
-    def test_epic_state_encoding_call_is_not_hidden_as_structural(self) -> None:
+    def test_epic_state_encoding_call_without_jacoco_counter_is_unmapped(self) -> None:
         report = ET.fromstring(
             '<report><package name="com/example/store"><sourcefile name="StoreConnectionActivity.kt">'
             '<line nr="1" mi="0" ci="1"/>'
