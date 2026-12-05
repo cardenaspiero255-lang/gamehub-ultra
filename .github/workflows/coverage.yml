@@ -176,9 +176,33 @@ jobs:
             if [ "$gradle_status" -eq 0 ]; then
               exit 0
             fi
-            if [ "$attempt" -eq 3 ] || \
-               ! grep -Fq "repo.maven.apache.org" "$attempt_log" || \
-               ! grep -Fq "Received status code 429 from server: Too Many Requests" "$attempt_log"; then
+            # Robolectric can surface the same Maven Central 429 as a Java
+            # IOException ("Server returned HTTP response code: 429 for URL"),
+            # rather than Gradle's "Received status code 429" wording.
+            # Match the Maven URL and 429 together for Java; for Gradle's
+            # multiline diagnostic, require the 429 immediately within the
+            # same resource-error block. Never retry unrelated HTTP failures.
+            maven_central_429=false
+            if grep -Eq 'HTTP response code: 429 for URL: https://repo\\.maven\\.apache\\.org/maven2/' "$attempt_log"; then
+              maven_central_429=true
+            elif awk '
+              /Could not get resource .*https:\/\/repo\.maven\.apache\.org\/maven2\// {
+                pending_maven_resource = 1
+                next
+              }
+              pending_maven_resource && /Received status code 429 from server: Too Many Requests/ {
+                matched = 1
+                exit
+              }
+              pending_maven_resource && /Could not get resource/ {
+                pending_maven_resource = 0
+              }
+              END { exit !matched }
+            ' "$attempt_log"; then
+              maven_central_429=true
+            fi
+
+            if [ "$attempt" -eq 3 ] || [ "$maven_central_429" != true ]; then
               exit "$gradle_status"
             fi
 
