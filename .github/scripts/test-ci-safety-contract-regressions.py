@@ -14,6 +14,8 @@ COVERAGE_POST = ROOT / ".github/workflows/coverage-post-processing.yml"
 SHADOW_METRICS = ROOT / ".github/workflows/ci-metrics-shadow.yml"
 CHECKER = ROOT / ".github/scripts/check-ci-safety-contract.py"
 CONTRACT = ROOT / ".github/scripts/test-ci-safety-contract.sh"
+SETTINGS = ROOT / "settings.gradle.kts"
+APP_GRADLE = ROOT / "app/build.gradle.kts"
 
 
 def run_contract(root: Path) -> subprocess.CompletedProcess[str]:
@@ -34,6 +36,34 @@ def current_contract_must_pass() -> None:
             "Current optimized workflows must satisfy the CI contract.\n"
             f"--- contract output ---\n{result.stdout}"
         )
+
+
+def robolectric_mirror_contract_cases() -> None:
+    """Require the rate-limit mitigation for both Robolectric download paths."""
+    settings = SETTINGS.read_text(encoding="utf-8")
+    app_gradle = APP_GRADLE.read_text(encoding="utf-8")
+    mirror_url = "https://maven-central.storage-download.googleapis.com/maven2/"
+
+    resolution = settings.split("dependencyResolutionManagement", 1)[1]
+    repositories = resolution.split("repositories {", 1)[1].split("\\n    }", 1)[0]
+    mirror_index = repositories.find('maven("' + mirror_url + '")')
+    central_index = repositories.find("mavenCentral()")
+    if mirror_index < 0 or central_index < 0 or mirror_index > central_index:
+        raise SystemExit("Robolectric Maven mirror must precede Maven Central for Gradle dependencies")
+    mirror_block = repositories[mirror_index:central_index]
+    if 'includeGroup("org.robolectric")' not in mirror_block:
+        raise SystemExit("Robolectric mirror must be content-filtered to org.robolectric")
+
+    runtime_url = app_gradle.find('"robolectric.dependency.repo.url"')
+    runtime_id = app_gradle.find('"robolectric.dependency.repo.id"')
+    if runtime_url < 0 or runtime_id < 0:
+        raise SystemExit("Robolectric runtime repository properties are missing")
+    runtime_config = app_gradle[runtime_url:runtime_id]
+    if mirror_url not in runtime_config:
+        raise SystemExit("Robolectric runtime downloads must use the Google Maven Central mirror")
+    if '"googleMavenCentral"' not in app_gradle[runtime_id:runtime_id + 120]:
+        raise SystemExit("Robolectric runtime repository ID must identify the configured mirror")
+    print("Robolectric mirror configured for Gradle artifacts and runtime SDK downloads.")
 
 
 
@@ -360,6 +390,7 @@ def reject_mutation(
 
 def main() -> None:
     current_contract_must_pass()
+    robolectric_mirror_contract_cases()
     coverage_retry_behavior_cases()
     android_dependency_retry_behavior_cases()
 
