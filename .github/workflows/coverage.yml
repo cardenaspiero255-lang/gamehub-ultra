@@ -150,9 +150,9 @@ jobs:
             TEST_ARGS+=(--tests "$test_class")
           done
 
-          # Maven Central can respond with HTTP 429 when CI runners resolve
-          # Robolectric concurrently. Retry only that transient failure.
-          # Test failures and persistent dependency errors remain blocking.
+          # Maven Central and its Google-hosted mirror can return HTTP 429
+          # when CI runners resolve Robolectric concurrently. Retry only these
+          # known repository throttling responses; real test/build failures remain blocking.
           attempt_log="$RUNNER_TEMP/coverage-gradle-attempt.log"
           for attempt in 1 2 3; do
             set +e
@@ -176,9 +176,31 @@ jobs:
             if [ "$gradle_status" -eq 0 ]; then
               exit 0
             fi
-            if [ "$attempt" -eq 3 ] || \
-               ! grep -Fq "repo.maven.apache.org" "$attempt_log" || \
-               ! grep -Fq "Received status code 429 from server: Too Many Requests" "$attempt_log"; then
+            # Robolectric's direct runtime fetcher reports a Java IOException,
+            # while Gradle reports a resource/HTTP diagnostic. Accept either
+            # format only when the URL is one of the two configured Maven hosts.
+            # Unrelated 429 responses and ordinary test failures remain fatal.
+            robolectric_repository_429=false
+            if grep -Eq 'HTTP response code: 429 for URL: https://(repo\.maven\.apache\.org/maven2|maven-central\.storage-download\.googleapis\.com/maven2)/' "$attempt_log"; then
+              robolectric_repository_429=true
+            elif awk '
+              /Could not get resource .*https:\/\/(repo\.maven\.apache\.org\/maven2|maven-central\.storage-download\.googleapis\.com\/maven2)\// {
+                pending_robolectric_resource = 1
+                next
+              }
+              pending_robolectric_resource && /Received status code 429 from server: Too Many Requests/ {
+                matched = 1
+                exit
+              }
+              pending_robolectric_resource && /Could not get resource/ {
+                pending_robolectric_resource = 0
+              }
+              END { exit !matched }
+            ' "$attempt_log"; then
+              robolectric_repository_429=true
+            fi
+
+            if [ "$attempt" -eq 3 ] || [ "$robolectric_repository_429" != true ]; then
               exit "$gradle_status"
             fi
 

@@ -31,6 +31,15 @@ import java.net.URL
 import java.net.URLEncoder
 import java.time.Instant
 
+internal fun resolveEpicAuthBackendUrl(
+    isDebug: Boolean,
+    testOverride: String?,
+    configuredUrl: String
+): String {
+    val allowedOverride = if (isDebug) testOverride else null
+    return allowedOverride?.takeIf { it.isNotBlank() } ?: configuredUrl
+}
+
 class StoreConnectionActivity : ComponentActivity() {
     private val accountsRepository: ConnectedGameAccountsStateRepository by lazy {
         GameHubProductionComposition.connectedAccountsRepository(applicationContext)
@@ -56,6 +65,13 @@ class StoreConnectionActivity : ComponentActivity() {
             }
         }
     }
+
+    private fun epicAuthBackendUrl(): String =
+        resolveEpicAuthBackendUrl(
+            isDebug = BuildConfig.DEBUG,
+            testOverride = System.getProperty("gamehub.test.epicAuthBackendUrl"),
+            configuredUrl = BuildConfig.EPIC_AUTH_BACKEND_URL
+        )
 
     private lateinit var webView: WebView
     private lateinit var progressBar: ProgressBar
@@ -97,9 +113,7 @@ class StoreConnectionActivity : ComponentActivity() {
             }
             GamePlatform.EPIC_GAMES -> {
                 runCatching {
-                    EpicAuthSecurity.requireSecureBackendUrl(
-                        BuildConfig.EPIC_AUTH_BACKEND_URL
-                    )
+                    EpicAuthSecurity.requireSecureBackendUrl(epicAuthBackendUrl())
                 }.onFailure {
                     return finishWithError(
                         "Epic requiere un backend HTTPS seguro para iniciar sesión"
@@ -117,7 +131,7 @@ class StoreConnectionActivity : ComponentActivity() {
                         "&responseType=code"
                 )
                 webView.loadUrl(
-                    EpicConstants.AUTH_BASE_URL + "/id/login" +
+                    EpicConstants.EPIC_WEB_ORIGIN + "/id/login" +
                         "?redirectUrl=" + redirect +
                         "&state=" + Uri.encode(state)
                 )
@@ -439,7 +453,7 @@ private object SteamStoreClient {
 private object EpicConstants {
     const val CLIENT_ID = "34a02cf8f4414e29b15921876da36f9a"
 
-    const val AUTH_BASE_URL = "https://www.epicgames.com"
+    const val EPIC_WEB_ORIGIN = "https://www.epicgames.com"
 
     const val LIBRARY_HOST = "library-service.live.use1a.on.epicgames.com"
     const val REDIRECT_URI = "https://www.epicgames.com/id/api/redirect"
