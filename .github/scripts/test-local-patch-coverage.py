@@ -733,6 +733,30 @@ val key = prefix +
         self.assertEqual(stats.unmapped_files, ())
         self.assertEqual((stats.covered, stats.executable), (1, 1))
 
+    def test_epic_state_encoding_call_is_not_hidden_as_structural(self) -> None:
+        report = ET.fromstring(
+            '<report><package name="com/example/store"><sourcefile name="StoreConnectionActivity.kt">'
+            '<line nr="1" mi="0" ci="1"/>'
+            '</sourcefile></package></report>'
+        )
+        path = "app/src/main/java/com/example/store/StoreConnectionActivity.kt"
+        source = """webView.loadUrl(
+    EpicConstants.EPIC_WEB_ORIGIN + "/id/login" +
+        "?redirectUrl=" + redirect +
+        "&state=" + Uri.encode(state)
+)
+"""
+        stats = gate.calculate_patch_line_coverage(
+            report,
+            {path: {1, 2, 3, 4, 5}},
+            {path: source},
+        )
+        self.assertEqual(
+            stats.unmapped_files,
+            (f"{path}:4",),
+            "Uri.encode(state) is executable and must remain subject to patch coverage",
+        )
+
     def test_threshold_is_blocking_below_minimum(self) -> None:
         stats = gate.PatchCoverage(executable=10, covered=8)
         self.assertFalse(gate.meets_threshold(stats, 90.0))
