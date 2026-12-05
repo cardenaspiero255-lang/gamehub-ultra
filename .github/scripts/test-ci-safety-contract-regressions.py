@@ -109,6 +109,17 @@ case "$MOCK_CASE" in
       exit 42
     fi
     ;;
+  mirrorJava429)
+    if [ "$attempt" -eq 1 ]; then
+      echo "java.io.IOException: Server returned HTTP response code: 429 for URL: https://maven-central.storage-download.googleapis.com/maven2/org/robolectric/android-all-instrumented/14-robolectric-10818077-i7/android-all-instrumented-14-robolectric-10818077-i7.jar" >&2
+      exit 42
+    fi
+    ;;
+  mirrorAlways429)
+    echo "Could not get resource 'https://maven-central.storage-download.googleapis.com/maven2/org/robolectric/nativeruntime-dist-compat/1.0.19/nativeruntime-dist-compat-1.0.19.jar'." >&2
+    echo "Received status code 429 from server: Too Many Requests" >&2
+    exit 42
+    ;;
   buildfailure)
     echo "Compilation failed" >&2
     exit 24
@@ -131,6 +142,8 @@ printf '%s\n' "$*" >> "$MOCK_SLEEP_CALLS"
     for scenario, expected_status, expected_attempts, expected_sleeps in (
         ("transient", 0, 2, 1),
         ("java429", 0, 2, 1),
+        ("mirrorJava429", 0, 2, 1),
+        ("mirrorAlways429", 42, 3, 2),
         ("always429", 42, 3, 2),
         ("buildfailure", 24, 1, 0),
         ("other429", 19, 1, 0),
