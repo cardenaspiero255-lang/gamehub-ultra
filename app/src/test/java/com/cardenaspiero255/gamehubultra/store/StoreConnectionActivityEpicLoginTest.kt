@@ -16,6 +16,34 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35])
 class StoreConnectionActivityEpicLoginTest {
     @Test
+    fun epicAuthBackendOverrideIsRestrictedToDebugAndRejectsBlankValues() {
+        assertEquals(
+            "https://test.example",
+            resolveEpicAuthBackendUrl(
+                isDebug = true,
+                testOverride = "https://test.example",
+                configuredUrl = "https://production.example"
+            )
+        )
+        assertEquals(
+            "https://production.example",
+            resolveEpicAuthBackendUrl(
+                isDebug = false,
+                testOverride = "https://test.example",
+                configuredUrl = "https://production.example"
+            )
+        )
+        assertEquals(
+            "https://production.example",
+            resolveEpicAuthBackendUrl(
+                isDebug = true,
+                testOverride = "   ",
+                configuredUrl = "https://production.example"
+            )
+        )
+    }
+
+    @Test
     fun epicLoginLoadsPublicOriginWithBoundRedirectAndRandomState() {
         val intent = StoreConnectionActivity.newIntent(
             RuntimeEnvironment.getApplication(),
