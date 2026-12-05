@@ -183,7 +183,7 @@ jobs:
             # multiline diagnostic, require the 429 immediately within the
             # same resource-error block. Never retry unrelated HTTP failures.
             maven_central_429=false
-            if grep -Eq 'HTTP response code: 429 for URL: https://repo\\.maven\\.apache\\.org/maven2/' "$attempt_log"; then
+            if grep -Eq 'HTTP response code: 429 for URL: https://repo\.maven\.apache\.org/maven2/' "$attempt_log"; then
               maven_central_429=true
             elif awk '
               /Could not get resource .*https:\/\/repo\.maven\.apache\.org\/maven2\// {
