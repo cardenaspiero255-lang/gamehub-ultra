@@ -237,6 +237,30 @@ case "$MOCK_CASE" in
       exit 42
     fi
     ;;
+  mirrorTransient429)
+    if [ "$attempt" -eq 1 ]; then
+      echo "Could not get resource 'https://maven-central.storage-download.googleapis.com/maven2/org/robolectric/nativeruntime-dist-compat/1.0.19/nativeruntime-dist-compat-1.0.19.jar'." >&2
+      echo "Received status code 429 from server: Too Many Requests" >&2
+      exit 42
+    fi
+    ;;
+  java429)
+    if [ "$attempt" -eq 1 ]; then
+      echo "java.io.IOException: Server returned HTTP response code: 429 for URL: https://repo.maven.apache.org/maven2/org/robolectric/android-all-instrumented/14-robolectric-10818077-i7/android-all-instrumented-14-robolectric-10818077-i7.jar" >&2
+      exit 42
+    fi
+    ;;
+  mirrorJava429)
+    if [ "$attempt" -eq 1 ]; then
+      echo "java.io.IOException: Server returned HTTP response code: 429 for URL: https://maven-central.storage-download.googleapis.com/maven2/org/robolectric/android-all-instrumented/14-robolectric-10818077-i7/android-all-instrumented-14-robolectric-10818077-i7.jar" >&2
+      exit 42
+    fi
+    ;;
+  unrelated429)
+    echo "Could not get resource 'https://unrelated.example/artifact'." >&2
+    echo "Received status code 429 from server: Too Many Requests" >&2
+    exit 19
+    ;;
   always_missing)
     echo "Could not find org.robolectric:robolectric:4.17." >&2
     exit 36
@@ -263,9 +287,13 @@ printf '%s\n' "$*" >> "$MOCK_SLEEP_CALLS"
         ("missing_robolectric", 0, 2, 1),
         ("missing_mockito", 0, 2, 1),
         ("transient429", 0, 2, 1),
+        ("mirrorTransient429", 0, 2, 1),
+        ("java429", 0, 2, 1),
+        ("mirrorJava429", 0, 2, 1),
         ("always_missing", 36, 3, 2),
         ("build_failure", 24, 1, 0),
         ("unrelated_missing", 19, 1, 0),
+        ("unrelated429", 19, 1, 0),
     ):
         with tempfile.TemporaryDirectory(prefix="gamehub-android-dep-retry-") as raw:
             root = Path(raw)
