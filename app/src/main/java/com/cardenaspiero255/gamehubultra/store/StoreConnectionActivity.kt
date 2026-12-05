@@ -31,6 +31,15 @@ import java.net.URL
 import java.net.URLEncoder
 import java.time.Instant
 
+internal fun resolveEpicAuthBackendUrl(
+    isDebug: Boolean,
+    testOverride: String?,
+    configuredUrl: String
+): String {
+    val allowedOverride = if (isDebug) testOverride else null
+    return allowedOverride?.takeIf { it.isNotBlank() } ?: configuredUrl
+}
+
 class StoreConnectionActivity : ComponentActivity() {
     private val accountsRepository: ConnectedGameAccountsStateRepository by lazy {
         GameHubProductionComposition.connectedAccountsRepository(applicationContext)
@@ -57,14 +66,12 @@ class StoreConnectionActivity : ComponentActivity() {
         }
     }
 
-    private fun epicAuthBackendUrl(): String {
-        val testOverride = if (BuildConfig.DEBUG) {
-            System.getProperty("gamehub.test.epicAuthBackendUrl")
-        } else {
-            null
-        }
-        return testOverride?.takeIf { it.isNotBlank() } ?: BuildConfig.EPIC_AUTH_BACKEND_URL
-    }
+    private fun epicAuthBackendUrl(): String =
+        resolveEpicAuthBackendUrl(
+            isDebug = BuildConfig.DEBUG,
+            testOverride = System.getProperty("gamehub.test.epicAuthBackendUrl"),
+            configuredUrl = BuildConfig.EPIC_AUTH_BACKEND_URL
+        )
 
     private lateinit var webView: WebView
     private lateinit var progressBar: ProgressBar
