@@ -103,7 +103,11 @@ class StoreConnectionActivity : ComponentActivity() {
             GamePlatform.EPIC_GAMES -> {
                 startEpicAuthorization(
                     EpicOAuthConfiguration(
-                        backendUrl = BuildConfig.EPIC_AUTH_BACKEND_URL,
+                        backendUrl = resolveEpicAuthBackendUrl(
+                            isDebug = BuildConfig.DEBUG,
+                            testOverride = null,
+                            configuredUrl = BuildConfig.EPIC_AUTH_BACKEND_URL
+                        ),
                         clientId = BuildConfig.EPIC_OAUTH_CLIENT_ID,
                         redirectUri = BuildConfig.EPIC_OAUTH_REDIRECT_URI
                     )
