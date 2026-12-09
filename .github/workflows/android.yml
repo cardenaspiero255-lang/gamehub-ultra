@@ -111,6 +111,8 @@ jobs:
       ANDROID_PHYSICAL_SHARD_COUNT: "8"
       ANDROID_RUNNER_INDEX: "${{ matrix.runner }}"
       EPIC_AUTH_BACKEND_URL: ${{ vars.EPIC_AUTH_BACKEND_URL }}
+      EPIC_OAUTH_CLIENT_ID: ${{ vars.EPIC_OAUTH_CLIENT_ID }}
+      EPIC_OAUTH_REDIRECT_URI: ${{ vars.EPIC_OAUTH_REDIRECT_URI }}
       SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
       SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
       SENTRY_DSN: ""
@@ -313,6 +315,8 @@ jobs:
     runs-on: ubuntu-22.04
     env:
       EPIC_AUTH_BACKEND_URL: ${{ vars.EPIC_AUTH_BACKEND_URL }}
+      EPIC_OAUTH_CLIENT_ID: ${{ vars.EPIC_OAUTH_CLIENT_ID }}
+      EPIC_OAUTH_REDIRECT_URI: ${{ vars.EPIC_OAUTH_REDIRECT_URI }}
       SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
       SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
       SENTRY_DSN: ""
@@ -451,6 +455,8 @@ jobs:
     timeout-minutes: 25
     env:
       EPIC_AUTH_BACKEND_URL: ${{ vars.EPIC_AUTH_BACKEND_URL }}
+      EPIC_OAUTH_CLIENT_ID: ${{ vars.EPIC_OAUTH_CLIENT_ID }}
+      EPIC_OAUTH_REDIRECT_URI: ${{ vars.EPIC_OAUTH_REDIRECT_URI }}
       SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
       SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
       SENTRY_DSN: ""
@@ -562,6 +568,8 @@ jobs:
     env:
       VALIDATION_SHARD: ${{ matrix.shard }}
       EPIC_AUTH_BACKEND_URL: ${{ vars.EPIC_AUTH_BACKEND_URL }}
+      EPIC_OAUTH_CLIENT_ID: ${{ vars.EPIC_OAUTH_CLIENT_ID }}
+      EPIC_OAUTH_REDIRECT_URI: ${{ vars.EPIC_OAUTH_REDIRECT_URI }}
       SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
       SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
       SENTRY_DSN: ""
