@@ -2,6 +2,7 @@ package com.cardenaspiero255.gamehubultra.store
 
 import android.content.Context
 import android.net.Uri
+import android.os.Looper
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.widget.FrameLayout
@@ -20,6 +21,8 @@ import org.robolectric.Robolectric
 import org.robolectric.Shadows
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /**
  * Exercise the Android integration boundary, not only the pure OAuth parser.
@@ -40,7 +43,13 @@ class EpicOAuthActivityBoundaryTest {
                 clientId = "xyza7891lhxMVYGCON7LgnKZZ8HQGD5H",
                 redirectUri = "https://accounts.example.test/oauth/epic/callback"
             )
-            assertTrue(activity.startEpicAuthorization(config))
+            val registered = CountDownLatch(1)
+            assertTrue(activity.startEpicAuthorization(config) {
+                registered.countDown()
+                true
+            })
+            assertTrue(registered.await(2, TimeUnit.SECONDS))
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
             val outer = activity.findViewById<FrameLayout>(android.R.id.content)
             val content = outer.getChildAt(0) as FrameLayout
             val webView = content.getChildAt(0) as WebView
@@ -64,10 +73,11 @@ class EpicOAuthActivityBoundaryTest {
 
     @Test fun foreignCallbackIsNotConsumedAndCannotCarryCredentials() {
         val context: Context = ApplicationProvider.getApplicationContext()
-        val intent = StoreConnectionActivity.newIntent(context, GamePlatform.EPIC_GAMES)
+        val intent = StoreConnectionActivity.newIntent(context, GamePlatform.STEAM)
         val controller = Robolectric.buildActivity(StoreConnectionActivity::class.java, intent)
         try {
             val activity = controller.create().get()
+            activity.installEpicWebViewClientForTesting()
             val outer = activity.findViewById<FrameLayout>(android.R.id.content)
             val content = outer.getChildAt(0) as FrameLayout
             val webView = content.getChildAt(0) as WebView
