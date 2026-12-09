@@ -202,6 +202,19 @@ android {
 
     testOptions {
         unitTests.isIncludeAndroidResources = true
+        // Robolectric downloads runtime SDK jars outside Gradle's dependency cache.
+        // Use Google's Maven Central mirror to avoid per-IP Central throttling in CI.
+        unitTests.all {
+            it.systemProperty(
+                "robolectric.dependency.repo.url",
+                "https://maven-central.storage-download.googleapis.com/maven2/"
+            )
+            it.systemProperty("robolectric.dependency.repo.id", "googleMavenCentral")
+            it.systemProperty(
+                "gamehub.test.epicAuthBackendUrl",
+                "https://auth.example.invalid"
+            )
+        }
     }
 }
 
