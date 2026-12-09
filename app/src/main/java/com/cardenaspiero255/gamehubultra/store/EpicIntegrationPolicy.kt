@@ -16,7 +16,7 @@ internal enum class EpicAccountAuthorization {
 internal object EpicIntegrationPolicy {
     private const val EPIC_AUTHORIZE_URL = "https://www.epicgames.com/id/authorize"
     private val oauthState = Regex("[0-9a-f]{64}")
-    private val epicClientId = Regex("[0-9a-fA-F]{32}")
+    private val epicClientId = Regex("[A-Za-z0-9._~-]{16,128}")
     private val epicAccountId = Regex("[0-9a-fA-F]{32}")
 
     /** A redirect URI must be registered to the app's own OAuth client in Epic Developer Portal. */
