@@ -3,3 +3,9 @@
 [functions.car-autopilot]
 verify_jwt = false
 entrypoint = "./functions/car-autopilot/index.mjs"
+
+# Native GameHub client redeems a one-time Epic authorization code; client secrets
+# remain in Supabase Edge Function secrets and tokens are never returned to Android.
+[functions.epic-oauth-exchange]
+verify_jwt = false
+entrypoint = "./functions/epic-oauth-exchange/index.ts"
