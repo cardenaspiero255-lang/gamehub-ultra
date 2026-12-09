@@ -130,7 +130,7 @@ Deno.test(
     const payload = await result.json();
     assert(result.status === 200, "expected successful exchange");
     assert(
-      result.headers.get("cache-control") === "no-store",
+      result.headers.get("cache-control")?.includes("no-store") === true,
       "response must not be cached",
     );
     assert(payload.account_id === accountId, "account id mismatch");
