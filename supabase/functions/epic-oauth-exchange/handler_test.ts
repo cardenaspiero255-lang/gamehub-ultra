@@ -11,7 +11,8 @@ function response(body: unknown, status = 200): Response {
   });
 }
 
-const validState = "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789";
+const validState =
+  "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789";
 const accountId = "0123456789abcdef0123456789abcdef";
 const supabaseUrl = "https://project.supabase.co";
 const serviceRoleKey = "server-only-supabase-service-role-key";
@@ -37,7 +38,9 @@ function consumeResponse(consumed = true): Response {
   return response(consumed);
 }
 
-Deno.test("Epic OAuth registers a one-time state hash with a bounded expiry", async () => {
+Deno.test(
+  "Epic OAuth registers a one-time state hash with a bounded expiry",
+  async () => {
   const calls: Array<{ url: string; init: RequestInit }> = [];
   const handler = createEpicOAuthHandler({
     env: configuredEnv,
@@ -50,8 +53,14 @@ Deno.test("Epic OAuth registers a one-time state hash with a bounded expiry", as
   const result = await handler(request({ action: "begin", state: validState }));
   const payload = await result.json();
   assert(result.status === 200, "state registration should succeed");
-  assert(payload.state_accepted === true, "state registration was not confirmed");
-  assert(payload.expires_in === 600, "state expiry must be bounded to ten minutes");
+  assert(
+    payload.state_accepted === true,
+    "state registration was not confirmed",
+  );
+  assert(
+    payload.expires_in === 600,
+    "state expiry must be bounded to ten minutes",
+  );
   const insert = calls.find((call) =>
     call.url === supabaseUrl + "/rest/v1/epic_oauth_states" &&
     call.init.method === "POST"
@@ -63,15 +72,24 @@ Deno.test("Epic OAuth registers a one-time state hash with a bounded expiry", as
     "service role credential must be server-side",
   );
   const record = JSON.parse(String(insert.init.body));
-  assert(/^[0-9a-f]{64}$/.test(record.state_hash), "state hash must be SHA-256 hex");
-  assert(record.state_hash !== validState, "raw OAuth state must not be persisted");
+  assert(
+    /^[0-9a-f]{64}$/.test(record.state_hash),
+    "state hash must be SHA-256 hex",
+  );
+  assert(
+    record.state_hash !== validState,
+    "raw OAuth state must not be persisted",
+  );
   assert(
     !JSON.stringify(payload).includes(serviceRoleKey),
     "service role key must not be returned",
   );
-});
+  },
+);
 
-Deno.test("Epic OAuth consumes the exact registered state before token exchange", async () => {
+Deno.test(
+  "Epic OAuth consumes the exact registered state before token exchange",
+  async () => {
   const calls: Array<{ url: string; init: RequestInit }> = [];
   const handler = createEpicOAuthHandler({
     env: configuredEnv,
@@ -133,7 +151,10 @@ Deno.test("Epic OAuth consumes the exact registered state before token exchange"
     consumeBody.p_state_hash === expectedHash,
     "exact state hash must be atomically consumed before Epic is called",
   );
-  assert(calls.length === 3, "expected state consume, token exchange and profile lookup");
+  assert(
+    calls.length === 3,
+    "expected state consume, token exchange and profile lookup",
+  );
 
   const tokenCall = calls[1];
   assert(tokenCall.init.method === "POST", "token request must use POST");
@@ -153,7 +174,8 @@ Deno.test("Epic OAuth consumes the exact registered state before token exchange"
     "authorization code missing",
   );
   assert(
-    form.get("redirect_uri") === "https://accounts.example.test/oauth/epic/callback",
+    form.get("redirect_uri") ===
+      "https://accounts.example.test/oauth/epic/callback",
     "untrusted redirect URI used",
   );
   assert(
@@ -168,9 +190,12 @@ Deno.test("Epic OAuth consumes the exact registered state before token exchange"
     profileHeaders.get("authorization") === "Bearer sensitive-access-token",
     "profile request must use server-held access token",
   );
-});
+  },
+);
 
-Deno.test("Epic OAuth rejects an expired, unknown or replayed state", async () => {
+Deno.test(
+  "Epic OAuth rejects an expired, unknown or replayed state",
+  async () => {
   let providerCalls = 0;
   const handler = createEpicOAuthHandler({
     env: configuredEnv,
@@ -187,17 +212,25 @@ Deno.test("Epic OAuth rejects an expired, unknown or replayed state", async () =
     }),
   );
   assert(result.status === 400, "unknown or replayed state must be rejected");
-  assert(providerCalls === 1, "Epic provider must not be called for unknown state");
-});
+  assert(
+    providerCalls === 1,
+    "Epic provider must not be called for unknown state",
+  );
+  },
+);
 
-Deno.test("Epic OAuth rejects client-supplied client ID and redirect URI", async () => {
+Deno.test(
+  "Epic OAuth rejects client-supplied client ID and redirect URI",
+  async () => {
   const calls: Array<{ url: string; init: RequestInit }> = [];
   const handler = createEpicOAuthHandler({
     env: configuredEnv,
     fetcher: async (input, init = {}) => {
       const url = String(input);
       calls.push({ url, init });
-      if (url.endsWith("/rpc/consume_epic_oauth_state")) return consumeResponse(true);
+      if (url.endsWith("/rpc/consume_epic_oauth_state")) {
+        return consumeResponse(true);
+      }
       if (url.endsWith("/token")) {
         return response({ access_token: "ephemeral", account_id: accountId });
       }
@@ -228,9 +261,12 @@ Deno.test("Epic OAuth rejects client-supplied client ID and redirect URI", async
     !String(tokenCall?.init.body).includes("attacker.example"),
     "attacker redirect was forwarded",
   );
-});
+  },
+);
 
-Deno.test("Epic OAuth rejects non-POST methods and malformed or oversized codes", async () => {
+Deno.test(
+  "Epic OAuth rejects non-POST methods and malformed or oversized codes",
+  async () => {
   const handler = createEpicOAuthHandler({
     env: configuredEnv,
     fetcher: async () => {
@@ -257,9 +293,12 @@ Deno.test("Epic OAuth rejects non-POST methods and malformed or oversized codes"
       "invalid authorization code must be rejected",
     );
   }
-});
+  },
+);
 
-Deno.test("Epic OAuth fails closed when server credentials are absent", async () => {
+Deno.test(
+  "Epic OAuth fails closed when server credentials are absent",
+  async () => {
   let fetches = 0;
   const handler = createEpicOAuthHandler({
     env: (name) => {
@@ -273,13 +312,23 @@ Deno.test("Epic OAuth fails closed when server credentials are absent", async ()
     },
   });
   const result = await handler(
-    request({ action: "exchange", code: "one-time-authorization-code", state: validState }),
+    request({
+      action: "exchange",
+      code: "one-time-authorization-code",
+      state: validState,
+    }),
   );
   assert(result.status === 503, "missing server credentials must fail closed");
-  assert(fetches === 0, "provider must not be called without server credentials");
-});
+  assert(
+    fetches === 0,
+    "provider must not be called without server credentials",
+  );
+  },
+);
 
-Deno.test("Epic OAuth does not return an identity without matching consented profile data", async () => {
+Deno.test(
+  "Epic OAuth does not return an identity without matching consented profile data",
+  async () => {
   let calls = 0;
   const handler = createEpicOAuthHandler({
     env: configuredEnv,
@@ -301,9 +350,12 @@ Deno.test("Epic OAuth does not return an identity without matching consented pro
   assert(result.status === 403, "missing consented profile must be rejected");
   assert(payload.error === "EPIC_PROFILE_UNAVAILABLE", "wrong safe error code");
   assert(calls === 3, "state consume and provider calls should be attempted");
-});
+  },
+);
 
-Deno.test("Epic OAuth refuses malformed provider account identifiers", async () => {
+Deno.test(
+  "Epic OAuth refuses malformed provider account identifiers",
+  async () => {
   const handler = createEpicOAuthHandler({
     env: configuredEnv,
     fetcher: async (input) => {
@@ -317,4 +369,5 @@ Deno.test("Epic OAuth refuses malformed provider account identifiers", async () 
     request({ action: "exchange", code: "one-time-authorization-code", state: validState }),
   );
   assert(result.status === 502, "malformed provider identity must fail closed");
-});
+  },
+);
