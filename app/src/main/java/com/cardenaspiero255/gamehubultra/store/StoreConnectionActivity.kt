@@ -156,6 +156,11 @@ class StoreConnectionActivity : ComponentActivity() {
         super.onDestroy()
     }
 
+    /** Installs the Epic callback boundary on an already-created WebView for Robolectric tests. */
+    internal fun installEpicWebViewClientForTesting() {
+        webView.webViewClient = StoreWebViewClient(GamePlatform.EPIC_GAMES)
+    }
+
     private inner class StoreWebViewClient(
         private val platform: GamePlatform
     ) : WebViewClient() {
