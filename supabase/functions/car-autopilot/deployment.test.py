@@ -10,6 +10,7 @@ SUPABASE = Path(__file__).resolve().parents[2]
 CONFIG = SUPABASE / "config.toml"
 CAR_ENTRYPOINT = SUPABASE / "functions/car-autopilot/index.mjs"
 EPIC_ENTRYPOINT = SUPABASE / "functions/epic-oauth-exchange/index.ts"
+EPIC_HANDLER = SUPABASE / "functions/epic-oauth-exchange/handler.ts"
 MIGRATION = SUPABASE / "migrations/20261013180000_car_autopilot_dispatch.sql"
 EPIC_MIGRATION = SUPABASE / "migrations/20261208190000_epic_oauth_states.sql"
 
@@ -38,7 +39,7 @@ class DeploymentContractTests(unittest.TestCase):
             "./functions/epic-oauth-exchange/index.ts",
         )
 
-        handler = EPIC_ENTRYPOINT.read_text(encoding="utf-8")
+        handler = EPIC_HANDLER.read_text(encoding="utf-8")
         self.assertIn('action === "begin"', handler)
         self.assertIn('action !== "exchange"', handler)
         self.assertIn("consume_epic_oauth_state", handler)
