@@ -10,11 +10,24 @@ dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
         google()
-        // CI test shards resolve many Maven Central artifacts concurrently. Prefer
-        // Google's hosted Maven Central mirror for all Central groups to avoid HTTP 429s.
-        // Keep the official Central endpoint as a fallback if the mirror is unavailable.
+        // Robolectric's artifacts use the mirror without changing its repository scope.
         maven("https://maven-central.storage-download.googleapis.com/maven2/") {
-            name = "MavenCentralGoogleMirror"
+            name = "MavenCentralGoogleRobolectricMirror"
+            content {
+                includeGroup("org.robolectric")
+            }
+        }
+        // Maven Central can throttle concurrent CI test shards. Mirror the affected
+        // test-runtime groups explicitly, while keeping the official endpoint as fallback.
+        maven("https://maven-central.storage-download.googleapis.com/maven2/") {
+            name = "MavenCentralGoogleTestDependenciesMirror"
+            content {
+                includeGroup("org.jetbrains.kotlin")
+                includeGroup("org.jetbrains.kotlinx")
+                includeGroup("org.mockito")
+                includeGroup("junit")
+                includeGroup("org.bouncycastle")
+            }
         }
         mavenCentral()
     }
