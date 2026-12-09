@@ -110,7 +110,9 @@ Deno.test(
           });
         }
         if (url.startsWith("https://api.epicgames.dev/epic/id/v2/accounts?")) {
-          return Promise.resolve(response([{ accountId, displayName: "Epic Player" }]));
+          return Promise.resolve(
+            response([{ accountId, displayName: "Epic Player" }]),
+          );
         }
         throw new Error("Unexpected provider URL");
       },
@@ -237,9 +239,13 @@ Deno.test(
           return consumeResponse(true);
         }
         if (url.endsWith("/token")) {
-          return Promise.resolve(response({ access_token: "ephemeral", account_id: accountId }));
+          return Promise.resolve(
+            response({ access_token: "ephemeral", account_id: accountId }),
+          );
         }
-        return Promise.resolve(response([{ accountId, displayName: "Player" }]));
+        return Promise.resolve(
+          response([{ accountId, displayName: "Player" }]),
+        );
       },
     });
 
@@ -377,7 +383,9 @@ Deno.test(
         if (String(input).endsWith("/rpc/consume_epic_oauth_state")) {
           return consumeResponse(true);
         }
-        return Promise.resolve(response({ access_token: "ephemeral", account_id: "nickname" }));
+        return Promise.resolve(
+          response({ access_token: "ephemeral", account_id: "nickname" }),
+        );
       },
     });
     const result = await handler(
