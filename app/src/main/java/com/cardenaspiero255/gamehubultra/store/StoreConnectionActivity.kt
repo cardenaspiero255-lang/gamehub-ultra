@@ -430,7 +430,9 @@ private object EpicStoreClient {
             "Content-Type",
             "application/json; charset=utf-8"
         )
+        connection.instanceFollowRedirects = false
         connection.setRequestProperty("Accept", "application/json")
+        connection.setRequestProperty("apikey", BuildConfig.SUPABASE_PUBLISHABLE_KEY)
         connection.outputStream.use {
             it.write(body.toString().toByteArray(Charsets.UTF_8))
         }
