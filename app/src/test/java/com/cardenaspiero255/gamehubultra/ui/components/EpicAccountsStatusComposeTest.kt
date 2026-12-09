@@ -113,10 +113,10 @@ class EpicAccountsStatusComposeTest {
         }
     }
 
-    @Test fun noEpicCacheRendersDisconnectedState() {
+    @Test fun noEpicCacheExplainsOfficialEcomAuthorizationRequirement() {
         renderEpicAccount(lastSync = null, cached = false)
         composeRule.onNodeWithText(
-            "Epic: sin biblioteca local; inicia sesión para sincronizar."
+            "Epic: cuenta vinculada; biblioteca completa requiere acceso Ecom autorizado."
         ).assertExists()
     }
 
@@ -130,7 +130,7 @@ class EpicAccountsStatusComposeTest {
     @Test fun oldEpicCacheAsksForFreshLoginWithoutErasingGames() {
         renderEpicAccount(lastSync = 1L, cached = true)
         composeRule.onNodeWithText(
-            "Epic: caché local antigua; vuelve a iniciar sesión para actualizar."
+            "Epic: caché local antigua; actualización requiere acceso Ecom autorizado."
         ).assertExists()
     }
 }
