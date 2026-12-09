@@ -50,7 +50,9 @@ Deno.test(
       },
     });
   
-    const result = await handler(request({ action: "begin", state: validState }));
+    const result = await handler(
+      request({ action: "begin", state: validState }),
+    );
     const payload = await result.json();
     assert(result.status === 200, "state registration should succeed");
     assert(
@@ -128,7 +130,10 @@ Deno.test(
       "response must not be cached",
     );
     assert(payload.account_id === accountId, "account id mismatch");
-    assert(payload.displayName === "Epic Player", "profile display name missing");
+    assert(
+      payload.displayName === "Epic Player",
+      "profile display name missing",
+    );
     assert(
       !JSON.stringify(payload).includes("sensitive-access-token"),
       "access token leaked",
@@ -318,7 +323,10 @@ Deno.test(
         state: validState,
       }),
     );
-    assert(result.status === 503, "missing server credentials must fail closed");
+    assert(
+      result.status === 503,
+      "missing server credentials must fail closed",
+    );
     assert(
       fetches === 0,
       "provider must not be called without server credentials",
@@ -327,7 +335,7 @@ Deno.test(
 );
 
 Deno.test(
-  "Epic OAuth does not return an identity without matching consented profile data",
+  "Epic OAuth returns no identity without a consented profile",
   async () => {
     let calls = 0;
     const handler = createEpicOAuthHandler({
@@ -352,7 +360,10 @@ Deno.test(
     );
     const payload = await result.json();
     assert(result.status === 403, "missing consented profile must be rejected");
-    assert(payload.error === "EPIC_PROFILE_UNAVAILABLE", "wrong safe error code");
+    assert(
+      payload.error === "EPIC_PROFILE_UNAVAILABLE",
+      "wrong safe error code",
+    );
     assert(calls === 3, "state consume and provider calls should be attempted");
   },
 );
@@ -371,11 +382,14 @@ Deno.test(
     });
     const result = await handler(
       request({
-      action: "exchange",
-      code: "one-time-authorization-code",
-      state: validState,
-    }),
+        action: "exchange",
+        code: "one-time-authorization-code",
+        state: validState,
+      }),
     );
-    assert(result.status === 502, "malformed provider identity must fail closed");
+    assert(
+      result.status === 502,
+      "malformed provider identity must fail closed",
+    );
   },
 );
