@@ -243,21 +243,26 @@ class StoreConnectionActivity : ComponentActivity() {
         progressBar.visibility = android.view.View.VISIBLE
         lifecycleScope.launch {
             runCatching {
-                val credentials = withContext(Dispatchers.IO) {
+                val identity = withContext(Dispatchers.IO) {
                     EpicStoreClient.exchangeCode(code)
                 }
-                val importedCount = withContext(Dispatchers.IO) {
-                    EpicLibrarySyncCoordinator(
-                        accounts = accountsRepository,
-                        library = storeLibraryRepository,
-                        fetchLibrary = { token -> EpicStoreClient.fetchLibrary(token) }
-                    ).sync(
-                        credentials,
-                        intent.getStringExtra(EXTRA_EXPECTED_EPIC_ID)
+                val authorization = EpicIntegrationPolicy.authorizeAccount(
+                    intent.getStringExtra(EXTRA_EXPECTED_EPIC_ID),
+                    identity.accountId
+                )
+                require(
+                    authorization == EpicAccountAuthorization.NEW_CONNECTION ||
+                        authorization == EpicAccountAuthorization.MATCHED_ACCOUNT
+                ) { "Epic account identity could not be verified" }
+                withContext(Dispatchers.IO) {
+                    accountsRepository.upsert(
+                        GamePlatform.EPIC_GAMES,
+                        identity.displayName.ifBlank { "Epic Games" },
+                        identity.accountId
                     )
                 }
                 finishSuccess(
-                    "Epic Games conectado · " + importedCount + " juegos sincronizados"
+                    "Epic Games conectado · cuenta verificada. La biblioteca completa requiere acceso Ecom autorizado."
                 )
             }.onFailure {
                 finished = false
@@ -295,18 +300,9 @@ internal data class SteamSyncResult(
     val games: List<SteamGameResult>
 )
 
-internal data class EpicCredentials(
-    val accessToken: String,
-    val refreshToken: String,
+internal data class EpicAccountIdentity(
     val accountId: String,
-    val displayName: String,
-    val expiresAt: Long
-)
-
-internal data class EpicLibraryGame(
-    val appName: String,
-    val title: String,
-    val artworkUrl: String
+    val displayName: String
 )
 
 private fun HttpURLConnection.readBody(): String {
@@ -403,90 +399,22 @@ private object SteamStoreClient {
         }
 }
 
-private object EpicConstants {
-    const val LIBRARY_HOST = "library-service.live.use1a.on.epicgames.com"
-}
-
 private object EpicStoreClient {
-    fun exchangeCode(code: String): EpicCredentials {
+    fun exchangeCode(code: String): EpicAccountIdentity {
         val backendUrl = EpicAuthSecurity.requireSecureBackendUrl(
             BuildConfig.EPIC_AUTH_BACKEND_URL
         )
         val json = postJson(
             backendUrl,
-            JSONObject()
-                .put("code", code)
-                .put("clientId", BuildConfig.EPIC_OAUTH_CLIENT_ID)
-                .put("redirectUri", BuildConfig.EPIC_OAUTH_REDIRECT_URI)
+            JSONObject().put("code", code)
         )
-        return EpicCredentials(
-            accessToken = json.getString("access_token"),
-            refreshToken = json.optString("refresh_token"),
-            accountId = json.getString("account_id"),
-            displayName = json.optString("displayName"),
-            expiresAt = parseExpiresAt(json)
-        )
-    }
-
-    fun fetchLibrary(accessToken: String): List<EpicLibraryGame> {
-        val out = mutableListOf<EpicLibraryGame>()
-        var cursor: String? = null
-        var previous: String? = null
-        do {
-            val suffix = cursor?.let {
-                "&cursor=" + URLEncoder.encode(it, "UTF-8")
-            }.orEmpty()
-            val json = get(
-                "https://" + EpicConstants.LIBRARY_HOST +
-                    "/library/api/public/items?includeMetadata=true" + suffix,
-                mapOf(
-                    "Authorization" to "Bearer " + accessToken,
-                    "User-Agent" to "Legendary/0.1.0 (GameHub Ultra)"
-                )
-            )
-            val records = json.optJSONArray("records") ?: JSONArray()
-            for (index in 0 until records.length()) {
-                val record = records.optJSONObject(index) ?: continue
-                val appName = record.optString("appName").trim()
-                val namespace = record.optString("namespace").trim()
-                if (appName.isBlank()) continue
-                if (namespace == "ue" || appName == "1") continue
-                if (record.optString("sandboxType") == "PRIVATE") continue
-
-                val metadata = record.optJSONObject("metadata")
-                val title = record.optString("title").trim().ifBlank {
-                    metadata?.optString("title").orEmpty().trim()
-                }.ifBlank { appName }
-
-                val artwork = metadata?.optJSONArray("keyImages")
-                    ?.let { images ->
-                        (0 until images.length())
-                            .mapNotNull { images.optJSONObject(it)?.optString("url") }
-                            .firstOrNull { it.isNotBlank() }
-                    }.orEmpty()
-
-                out += EpicLibraryGame(appName, title, artwork)
-            }
-            previous = cursor
-            cursor = json.optJSONObject("responseMetadata")
-                ?.optString("nextCursor")
-                ?.takeIf { it.isNotBlank() && it != "null" }
-        } while (cursor != null && cursor != previous)
-
-        return out.distinctBy { it.appName }
-    }
-
-    private fun parseExpiresAt(json: JSONObject): Long {
-        json.optLong("expires_at", Long.MIN_VALUE)
-            .takeIf { it != Long.MIN_VALUE }
-            ?.let { return it }
-
-        val raw = json.optString("expires_at")
-        if (raw.isNotBlank()) {
-            runCatching { return Instant.parse(raw).toEpochMilli() }
+        val accountId = json.getString("account_id")
+        val displayName = json.optString("displayName").ifBlank { "Epic Games" }
+        require(EpicIntegrationPolicy.authorizeAccount(null, accountId) ==
+            EpicAccountAuthorization.NEW_CONNECTION) {
+            "Epic backend returned an invalid account identifier"
         }
-        return System.currentTimeMillis() +
-            json.optLong("expires_in", 7200L) * 1000L
+        return EpicAccountIdentity(accountId, displayName)
     }
 
     private fun postJson(
@@ -509,23 +437,11 @@ private object EpicStoreClient {
         return readJson(connection)
     }
 
-    private fun get(
-        url: String,
-        headers: Map<String, String>
-    ): JSONObject {
-        val connection = URL(url).openConnection() as HttpURLConnection
-        connection.connectTimeout = 15_000
-        connection.readTimeout = 25_000
-        connection.requestMethod = "GET"
-        headers.forEach { (key, value) -> connection.setRequestProperty(key, value) }
-        return readJson(connection)
-    }
-
     private fun readJson(connection: HttpURLConnection): JSONObject {
         val code = connection.responseCode
         val stream = if (code in 200..299) connection.inputStream else connection.errorStream
         val text = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
-        if (code !in 200..299) error("HTTP " + code)
+        if (code !in 200..299) error("Epic backend HTTP " + code)
         return JSONObject(text)
     }
 }
