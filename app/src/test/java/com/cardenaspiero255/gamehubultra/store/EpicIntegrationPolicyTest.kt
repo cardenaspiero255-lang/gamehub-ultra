@@ -12,7 +12,7 @@ class EpicIntegrationPolicyTest {
     private val accountA = "0123456789abcdef0123456789abcdef"
     private val accountB = "fedcba9876543210fedcba9876543210"
     private val redirect = "https://app.gamehub-ultra.example/oauth/epic/callback"
-    private val clientId = "0123456789abcdef0123456789abcdef"
+    private val clientId = "xyza7891lhxMVYGCON7LgnKZZ8HQGD5H"
 
     private fun code(
         callback: String,
