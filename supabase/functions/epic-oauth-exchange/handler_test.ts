@@ -49,7 +49,7 @@ Deno.test(
         return response({}, 201);
       },
     });
-  
+
     const result = await handler(
       request({ action: "begin", state: validState }),
     );
@@ -115,7 +115,7 @@ Deno.test(
         throw new Error("Unexpected provider URL");
       },
     });
-  
+
     const result = await handler(
       request({
         action: "exchange",
@@ -142,7 +142,7 @@ Deno.test(
       !JSON.stringify(payload).includes("sensitive-refresh-token"),
       "refresh token leaked",
     );
-  
+
     const consumeCall = calls[0];
     const consumeBody = JSON.parse(String(consumeCall.init.body));
     const digest = await crypto.subtle.digest(
@@ -160,7 +160,7 @@ Deno.test(
       calls.length === 3,
       "expected state consume, token exchange and profile lookup",
     );
-  
+
     const tokenCall = calls[1];
     assert(tokenCall.init.method === "POST", "token request must use POST");
     const headers = new Headers(tokenCall.init.headers);
@@ -188,7 +188,7 @@ Deno.test(
       "deployment id missing",
     );
     assert(form.get("scope") === "basic_profile", "profile scope missing");
-  
+
     const profileCall = calls[2];
     const profileHeaders = new Headers(profileCall.init.headers);
     assert(
@@ -242,7 +242,7 @@ Deno.test(
         return response([{ accountId, displayName: "Player" }]);
       },
     });
-  
+
     const result = await handler(
       request({
         action: "exchange",
@@ -280,7 +280,7 @@ Deno.test(
     });
     const get = await handler(request({}, "GET"));
     assert(get.status === 405, "non-POST request must be rejected");
-  
+
     for (
       const code of [
         "",
