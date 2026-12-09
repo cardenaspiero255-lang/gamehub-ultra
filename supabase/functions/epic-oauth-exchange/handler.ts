@@ -154,7 +154,9 @@ export function createEpicOAuthHandler(
       try {
         // Remove expired state records opportunistically before registering a new flow.
         await dependencies.fetcher(
-          stateEndpoint + "?expires_at=lt." + encodeURIComponent(new Date().toISOString()),
+          stateEndpoint +
+            "?expires_at=lt." +
+            encodeURIComponent(new Date().toISOString()),
           {
             method: "DELETE",
             headers,
@@ -165,7 +167,9 @@ export function createEpicOAuthHandler(
           headers: { ...headers, Prefer: "return=minimal" },
           body: JSON.stringify({
             state_hash: stateHash,
-            expires_at: new Date(Date.now() + STATE_TTL_SECONDS * 1000).toISOString(),
+            expires_at: new Date(
+              Date.now() + STATE_TTL_SECONDS * 1000,
+            ).toISOString(),
           }),
         });
         if (!insertResponse.ok) {
