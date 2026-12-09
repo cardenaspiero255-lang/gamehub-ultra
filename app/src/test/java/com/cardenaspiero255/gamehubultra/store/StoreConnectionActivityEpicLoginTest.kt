@@ -1,6 +1,7 @@
 package com.cardenaspiero255.gamehubultra.store
 
 import android.net.Uri
+import android.os.Looper
 import android.webkit.WebView
 import com.cardenaspiero255.gamehubultra.domain.GamePlatform
 import kotlin.test.Test
@@ -13,6 +14,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows
 import org.robolectric.annotation.Config
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -63,7 +67,17 @@ class StoreConnectionActivityEpicLoginTest {
                 clientId = "xyza7891lhxMVYGCON7LgnKZZ8HQGD5H",
                 redirectUri = "https://accounts.example.test/oauth/epic/callback"
             )
-            assertTrue(activity.startEpicAuthorization(config))
+            val registeredState = AtomicReference<String?>()
+            val registered = CountDownLatch(1)
+            assertTrue(
+                activity.startEpicAuthorization(config) { state ->
+                    registeredState.set(state)
+                    registered.countDown()
+                    true
+                }
+            )
+            assertTrue(registered.await(2, TimeUnit.SECONDS))
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
 
             val field = StoreConnectionActivity::class.java.getDeclaredField("webView")
                 .apply { isAccessible = true }
@@ -81,6 +95,7 @@ class StoreConnectionActivityEpicLoginTest {
                 ?: error("Epic authorization URL must include OAuth state")
             assertEquals(64, state.length)
             assertTrue(state.all { it in "0123456789abcdef" })
+            assertEquals(registeredState.get(), state)
             assertNull(loaded.getQueryParameter("client_secret"))
             assertNull(loaded.getQueryParameter("access_token"))
         } finally {
