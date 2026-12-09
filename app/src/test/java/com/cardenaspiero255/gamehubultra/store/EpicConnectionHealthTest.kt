@@ -11,7 +11,7 @@ class EpicConnectionHealthTest {
 
     @Test fun noCachedMetadataMeansNoLocalEpicLibrary() {
         assertEquals(
-            "Epic: sin biblioteca local; inicia sesión para sincronizar.",
+            "Epic: cuenta vinculada; biblioteca completa requiere acceso Ecom autorizado.",
             EpicConnectionHealth.statusText(null, false, now)
         )
     }
@@ -25,7 +25,7 @@ class EpicConnectionHealthTest {
 
     @Test fun staleCachePromptsReauthenticationAndPreservesMetadata() {
         assertEquals(
-            "Epic: caché local antigua; vuelve a iniciar sesión para actualizar.",
+            "Epic: caché local antigua; actualización requiere acceso Ecom autorizado.",
             EpicConnectionHealth.statusText(now - month - 1, true, now)
         )
     }
