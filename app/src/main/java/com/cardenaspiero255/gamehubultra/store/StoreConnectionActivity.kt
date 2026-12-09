@@ -42,17 +42,22 @@ class StoreConnectionActivity : ComponentActivity() {
     companion object {
         const val EXTRA_PLATFORM = "platform"
         const val EXTRA_EXPECTED_STEAM_ID = "expected_steam_id"
+        const val EXTRA_EXPECTED_EPIC_ID = "expected_epic_id"
         private const val POLL_MS = 1800L
         private const val MAX_WAIT_MS = 90_000L
 
         fun newIntent(
             context: android.content.Context,
             platform: GamePlatform,
-            expectedSteamId: String? = null
+            expectedSteamId: String? = null,
+            expectedEpicId: String? = null
         ) = android.content.Intent(context, StoreConnectionActivity::class.java).apply {
             putExtra(EXTRA_PLATFORM, platform.name)
             if (platform == GamePlatform.STEAM && expectedSteamId != null) {
                 putExtra(EXTRA_EXPECTED_STEAM_ID, expectedSteamId)
+            }
+            if (platform == GamePlatform.EPIC_GAMES && expectedEpicId != null) {
+                putExtra(EXTRA_EXPECTED_EPIC_ID, expectedEpicId)
             }
         }
     }
@@ -96,39 +101,64 @@ class StoreConnectionActivity : ComponentActivity() {
                 )
             }
             GamePlatform.EPIC_GAMES -> {
-                runCatching {
-                    EpicAuthSecurity.requireSecureBackendUrl(
-                        BuildConfig.EPIC_AUTH_BACKEND_URL
+                startEpicAuthorization(
+                    EpicOAuthConfiguration(
+                        backendUrl = resolveEpicAuthBackendUrl(
+                            isDebug = BuildConfig.DEBUG,
+                            testOverride = null,
+                            configuredUrl = BuildConfig.EPIC_AUTH_BACKEND_URL
+                        ),
+                        clientId = BuildConfig.EPIC_OAUTH_CLIENT_ID,
+                        redirectUri = BuildConfig.EPIC_OAUTH_REDIRECT_URI
                     )
-                }.onFailure {
-                    return finishWithError(
-                        "Epic requiere un backend HTTPS seguro para iniciar sesión"
-                    )
-                }
-
-                val stateBytes = ByteArray(32).also {
-                    java.security.SecureRandom().nextBytes(it)
-                }
-                val state = stateBytes.joinToString("") { "%02x".format(it) }
-                epicState = state
-                val redirect = Uri.encode(
-                    EpicConstants.REDIRECT_URI +
-                        "?clientId=" + EpicConstants.CLIENT_ID +
-                        "&responseType=code"
-                )
-                webView.loadUrl(
-                    EpicConstants.AUTH_BASE_URL + "/id/login" +
-                        "?redirectUrl=" + redirect +
-                        "&state=" + Uri.encode(state)
                 )
             }
         }
+    }
+
+    /**
+     * Starts Epic authorization after the Activity's WebView is initialized.
+     * Returns false and closes the Activity if this installation has no owned OAuth config.
+     */
+    internal fun startEpicAuthorization(
+        config: EpicOAuthConfiguration,
+        registerState: (String) -> Boolean = EpicStoreClient::registerState
+    ): Boolean {
+        val request = runCatching {
+            EpicAuthorizationRequestFactory.create(
+                config.backendUrl, config.clientId, config.redirectUri
+            )
+        }.getOrElse {
+            finishWithError(
+                "Epic requiere un cliente OAuth, redirect HTTPS registrado y backend seguro"
+            )
+            return false
+        }
+        epicState = request.state
+        progressBar.visibility = android.view.View.VISIBLE
+        lifecycleScope.launch {
+            runCatching {
+                val registered = withContext(Dispatchers.IO) {
+                    registerState(request.state)
+                }
+                check(registered) { "Epic OAuth state registration failed" }
+                if (!isFinishing) webView.loadUrl(request.authorizationUrl)
+            }.onFailure {
+                finishWithError("Epic no pudo iniciar una sesión OAuth segura")
+            }
+        }
+        return true
     }
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
         if (::webView.isInitialized) webView.destroy()
         super.onDestroy()
+    }
+
+    /** Installs the Epic callback boundary on an already-created WebView for Robolectric tests. */
+    internal fun installEpicWebViewClientForTesting() {
+        webView.webViewClient = StoreWebViewClient(GamePlatform.EPIC_GAMES)
     }
 
     private inner class StoreWebViewClient(
@@ -138,8 +168,13 @@ class StoreConnectionActivity : ComponentActivity() {
             view: WebView,
             request: WebResourceRequest
         ): Boolean {
-            if (platform == GamePlatform.EPIC_GAMES) {
+            if (platform == GamePlatform.EPIC_GAMES &&
+                EpicIntegrationPolicy.matchesRegisteredRedirect(
+                    request.url.toString(), BuildConfig.EPIC_OAUTH_REDIRECT_URI
+                )
+            ) {
                 handleEpicRedirect(request.url)
+                return true
             }
             return false
         }
@@ -217,26 +252,12 @@ class StoreConnectionActivity : ComponentActivity() {
 
     private fun handleEpicRedirect(uri: Uri) {
         if (finished) return
-        val expected = Uri.parse(EpicConstants.REDIRECT_URI)
-        if (!uri.scheme.equals(expected.scheme, true) ||
-            !uri.host.equals(expected.host, true) ||
-            uri.path != expected.path
-        ) return
-        if (uri.getQueryParameter("state") != epicState) return
-
-        val code = uri.getQueryParameter("code")
-        if (!code.isNullOrBlank()) {
-            authenticateEpic(code)
-            return
-        }
-
-        webView.evaluateJavascript(
-            "(function(){try{return JSON.parse(document.body&&document.body.innerText||'{}')" +
-                ".authorizationCode||null}catch(e){return null}})();"
-        ) { jsResult ->
-            val bodyCode = unquoteJsonString(jsResult)
-            if (!bodyCode.isNullOrBlank()) authenticateEpic(bodyCode)
-        }
+        // OAuth only: reject cross-origin, mismatched state and body-scraped codes.
+        val code = EpicIntegrationPolicy.authorizationCode(
+            uri.toString(), epicState, BuildConfig.EPIC_OAUTH_REDIRECT_URI
+        )
+            ?: return
+        authenticateEpic(code)
     }
 
     private fun authenticateEpic(code: String) {
@@ -245,51 +266,33 @@ class StoreConnectionActivity : ComponentActivity() {
         progressBar.visibility = android.view.View.VISIBLE
         lifecycleScope.launch {
             runCatching {
-                val credentials = withContext(Dispatchers.IO) {
-                    EpicStoreClient.exchangeCode(code)
+                val identity = withContext(Dispatchers.IO) {
+                    EpicStoreClient.exchangeCode(code, epicState.orEmpty())
                 }
-                val account = withContext(Dispatchers.IO) {
+                val authorization = EpicIntegrationPolicy.authorizeAccount(
+                    intent.getStringExtra(EXTRA_EXPECTED_EPIC_ID),
+                    identity.accountId
+                )
+                require(
+                    authorization == EpicAccountAuthorization.NEW_CONNECTION ||
+                        authorization == EpicAccountAuthorization.MATCHED_ACCOUNT
+                ) { "Epic account identity could not be verified" }
+                withContext(Dispatchers.IO) {
                     accountsRepository.upsert(
                         GamePlatform.EPIC_GAMES,
-                        credentials.displayName.ifBlank { "Epic Games" },
-                        credentials.accountId
+                        identity.displayName.ifBlank { "Epic Games" },
+                        identity.accountId
                     )
                 }
-                val games = withContext(Dispatchers.IO) {
-                    EpicStoreClient.fetchLibrary(credentials.accessToken)
-                }.map {
-                    StoreLibraryGame(
-                        id = "epic:" + account.id + ":" + it.appName,
-                        accountId = account.id,
-                        platform = GamePlatform.EPIC_GAMES,
-                        title = it.title,
-                        platformGameId = it.appName,
-                        artworkUrl = it.artworkUrl
-                    )
-                }
-                storeLibraryRepository.replaceForAccount(account.id, games)
                 finishSuccess(
-                    "Epic Games conectado · " + games.size + " juegos sincronizados"
+                    "Epic Games conectado · cuenta verificada. La biblioteca completa requiere acceso Ecom autorizado."
                 )
             }.onFailure {
                 finished = false
                 finishWithError(
-                    "Epic no pudo sincronizar la biblioteca: " +
-                        it.message.orEmpty().take(180)
+                    "Epic no pudo verificar o sincronizar esta cuenta; la caché anterior se conserva"
                 )
             }
-        }
-    }
-
-    private fun unquoteJsonString(value: String?): String? {
-        if (value.isNullOrBlank() || value.trim() == "null") return null
-        val raw = value.trim()
-        return if (raw.length >= 2 && raw.first() == '"' && raw.last() == '"') {
-            runCatching {
-                org.json.JSONTokener(raw).nextValue() as? String
-            }.getOrNull()
-        } else {
-            raw
         }
     }
 
@@ -320,26 +323,9 @@ internal data class SteamSyncResult(
     val games: List<SteamGameResult>
 )
 
-private data class EpicCredentials(
-    val accessToken: String,
-    val refreshToken: String,
+internal data class EpicAccountIdentity(
     val accountId: String,
-    val displayName: String,
-    val expiresAt: Long
-) {
-    fun asJson(): String = JSONObject()
-        .put("accessToken", accessToken)
-        .put("refreshToken", refreshToken)
-        .put("accountId", accountId)
-        .put("displayName", displayName)
-        .put("expiresAt", expiresAt)
-        .toString()
-}
-
-private data class EpicLibraryGame(
-    val appName: String,
-    val title: String,
-    val artworkUrl: String
+    val displayName: String
 )
 
 private fun HttpURLConnection.readBody(): String {
@@ -436,95 +422,36 @@ private object SteamStoreClient {
         }
 }
 
-private object EpicConstants {
-    const val CLIENT_ID = "34a02cf8f4414e29b15921876da36f9a"
-
-    const val AUTH_BASE_URL = "https://www.epicgames.com"
-
-    const val LIBRARY_HOST = "library-service.live.use1a.on.epicgames.com"
-    const val REDIRECT_URI = "https://www.epicgames.com/id/api/redirect"
-}
-
 private object EpicStoreClient {
-    fun exchangeCode(code: String): EpicCredentials {
+    fun registerState(state: String): Boolean {
+        val backendUrl = EpicAuthSecurity.requireSecureBackendUrl(
+            BuildConfig.EPIC_AUTH_BACKEND_URL
+        )
+        val result = postJson(
+            backendUrl,
+            JSONObject().put("action", "begin").put("state", state)
+        )
+        return result.optBoolean("state_accepted")
+    }
+
+    fun exchangeCode(code: String, state: String): EpicAccountIdentity {
         val backendUrl = EpicAuthSecurity.requireSecureBackendUrl(
             BuildConfig.EPIC_AUTH_BACKEND_URL
         )
         val json = postJson(
             backendUrl,
             JSONObject()
+                .put("action", "exchange")
                 .put("code", code)
-                .put("clientId", EpicConstants.CLIENT_ID)
-                .put("redirectUri", EpicConstants.REDIRECT_URI)
+                .put("state", state)
         )
-        return EpicCredentials(
-            accessToken = json.getString("access_token"),
-            refreshToken = json.optString("refresh_token"),
-            accountId = json.getString("account_id"),
-            displayName = json.optString("displayName"),
-            expiresAt = parseExpiresAt(json)
-        )
-    }
-
-    fun fetchLibrary(accessToken: String): List<EpicLibraryGame> {
-        val out = mutableListOf<EpicLibraryGame>()
-        var cursor: String? = null
-        var previous: String? = null
-        do {
-            val suffix = cursor?.let {
-                "&cursor=" + URLEncoder.encode(it, "UTF-8")
-            }.orEmpty()
-            val json = get(
-                "https://" + EpicConstants.LIBRARY_HOST +
-                    "/library/api/public/items?includeMetadata=true" + suffix,
-                mapOf(
-                    "Authorization" to "Bearer " + accessToken,
-                    "User-Agent" to "Legendary/0.1.0 (GameHub Ultra)"
-                )
-            )
-            val records = json.optJSONArray("records") ?: JSONArray()
-            for (index in 0 until records.length()) {
-                val record = records.optJSONObject(index) ?: continue
-                val appName = record.optString("appName").trim()
-                val namespace = record.optString("namespace").trim()
-                if (appName.isBlank()) continue
-                if (namespace == "ue" || appName == "1") continue
-                if (record.optString("sandboxType") == "PRIVATE") continue
-
-                val metadata = record.optJSONObject("metadata")
-                val title = record.optString("title").trim().ifBlank {
-                    metadata?.optString("title").orEmpty().trim()
-                }.ifBlank { appName }
-
-                val artwork = metadata?.optJSONArray("keyImages")
-                    ?.let { images ->
-                        (0 until images.length())
-                            .mapNotNull { images.optJSONObject(it)?.optString("url") }
-                            .firstOrNull { it.isNotBlank() }
-                    }.orEmpty()
-
-                out += EpicLibraryGame(appName, title, artwork)
-            }
-            previous = cursor
-            cursor = json.optJSONObject("responseMetadata")
-                ?.optString("nextCursor")
-                ?.takeIf { it.isNotBlank() && it != "null" }
-        } while (cursor != null && cursor != previous)
-
-        return out.distinctBy { it.appName }
-    }
-
-    private fun parseExpiresAt(json: JSONObject): Long {
-        json.optLong("expires_at", Long.MIN_VALUE)
-            .takeIf { it != Long.MIN_VALUE }
-            ?.let { return it }
-
-        val raw = json.optString("expires_at")
-        if (raw.isNotBlank()) {
-            runCatching { return Instant.parse(raw).toEpochMilli() }
+        val accountId = json.getString("account_id")
+        val displayName = json.optString("displayName").ifBlank { "Epic Games" }
+        require(EpicIntegrationPolicy.authorizeAccount(null, accountId) ==
+            EpicAccountAuthorization.NEW_CONNECTION) {
+            "Epic backend returned an invalid account identifier"
         }
-        return System.currentTimeMillis() +
-            json.optLong("expires_in", 7200L) * 1000L
+        return EpicAccountIdentity(accountId, displayName)
     }
 
     private fun postJson(
@@ -540,22 +467,12 @@ private object EpicStoreClient {
             "Content-Type",
             "application/json; charset=utf-8"
         )
+        connection.instanceFollowRedirects = false
         connection.setRequestProperty("Accept", "application/json")
+        connection.setRequestProperty("apikey", BuildConfig.SUPABASE_PUBLISHABLE_KEY)
         connection.outputStream.use {
             it.write(body.toString().toByteArray(Charsets.UTF_8))
         }
-        return readJson(connection)
-    }
-
-    private fun get(
-        url: String,
-        headers: Map<String, String>
-    ): JSONObject {
-        val connection = URL(url).openConnection() as HttpURLConnection
-        connection.connectTimeout = 15_000
-        connection.readTimeout = 25_000
-        connection.requestMethod = "GET"
-        headers.forEach { (key, value) -> connection.setRequestProperty(key, value) }
         return readJson(connection)
     }
 
@@ -563,7 +480,7 @@ private object EpicStoreClient {
         val code = connection.responseCode
         val stream = if (code in 200..299) connection.inputStream else connection.errorStream
         val text = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
-        if (code !in 200..299) error("HTTP " + code)
+        if (code !in 200..299) error("Epic backend HTTP " + code)
         return JSONObject(text)
     }
 }

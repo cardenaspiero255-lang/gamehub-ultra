@@ -23,3 +23,20 @@ object EpicAuthSecurity {
         return normalized
     }
 }
+
+/**
+ * A test override is accepted only in debug builds; blank or release overrides never replace
+ * the owner-configured HTTPS backend.
+ */
+internal fun resolveEpicAuthBackendUrl(
+    isDebug: Boolean,
+    testOverride: String?,
+    configuredUrl: String
+): String {
+    val candidate = if (isDebug) {
+        testOverride?.trim()?.takeIf { it.isNotEmpty() }
+    } else {
+        null
+    } ?: configuredUrl
+    return EpicAuthSecurity.requireSecureBackendUrl(candidate)
+}
