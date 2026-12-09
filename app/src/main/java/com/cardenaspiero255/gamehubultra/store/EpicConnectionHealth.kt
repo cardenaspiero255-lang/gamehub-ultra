@@ -13,12 +13,12 @@ internal object EpicConnectionHealth {
         nowMillis: Long
     ): String = when {
         !hasCachedGames ->
-            "Epic: sin biblioteca local; inicia sesión para sincronizar."
+            "Epic: cuenta vinculada; biblioteca completa requiere acceso Ecom autorizado."
         lastSyncedAtMillis != null &&
             lastSyncedAtMillis > 0L &&
             lastSyncedAtMillis <= nowMillis &&
             nowMillis - lastSyncedAtMillis > OLD_CACHE_MILLIS ->
-            "Epic: caché local antigua; vuelve a iniciar sesión para actualizar."
+            "Epic: caché local antigua; actualización requiere acceso Ecom autorizado."
         else -> "Epic: biblioteca local en caché; sesión no verificada."
     }
 }
