@@ -10,7 +10,7 @@ import kotlin.test.assertTrue
 
 /** Exercise real OAuth URL construction without requiring a provider account or live secrets. */
 class EpicAuthorizationRequestFactoryTest {
-    private val clientId = "abcdef0123456789abcdef0123456789"
+    private val clientId = "xyza7891lhxMVYGCON7LgnKZZ8HQGD5H"
     private val redirect = "https://accounts.example.test/oauth/epic/callback"
     private val backend = "https://api.example.test/epic/oauth/exchange"
 
@@ -33,6 +33,13 @@ class EpicAuthorizationRequestFactoryTest {
         assertEquals(first.state, params["state"])
         assertTrue(first.state.matches(Regex("[0-9a-f]{64}")))
         assertNotEquals(first.state, second.state)
+    }
+
+    @Test fun acceptsEpicDocumentedAlphanumericClientIdWithoutAssumingHexadecimal() {
+        val request = EpicAuthorizationRequestFactory.create(
+            backend, "xyza7891lhxMVYGCON7LgnKZZ8HQGD5H", redirect
+        )
+        assertTrue(request.authorizationUrl.contains("client_id=xyza7891lhxMVYGCON7LgnKZZ8HQGD5H"))
     }
 
     @Test fun refusesIncompleteOrInsecureClientConfiguration() {
