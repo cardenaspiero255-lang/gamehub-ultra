@@ -120,7 +120,10 @@ class StoreConnectionActivity : ComponentActivity() {
      * Starts Epic authorization after the Activity's WebView is initialized.
      * Returns false and closes the Activity if this installation has no owned OAuth config.
      */
-    internal fun startEpicAuthorization(config: EpicOAuthConfiguration): Boolean {
+    internal fun startEpicAuthorization(
+        config: EpicOAuthConfiguration,
+        registerState: (String) -> Boolean = EpicStoreClient::registerState
+    ): Boolean {
         val request = runCatching {
             EpicAuthorizationRequestFactory.create(
                 config.backendUrl, config.clientId, config.redirectUri
@@ -132,7 +135,18 @@ class StoreConnectionActivity : ComponentActivity() {
             return false
         }
         epicState = request.state
-        webView.loadUrl(request.authorizationUrl)
+        progressBar.visibility = android.view.View.VISIBLE
+        lifecycleScope.launch {
+            runCatching {
+                val registered = withContext(Dispatchers.IO) {
+                    registerState(request.state)
+                }
+                check(registered) { "Epic OAuth state registration failed" }
+                if (!isFinishing) webView.loadUrl(request.authorizationUrl)
+            }.onFailure {
+                finishWithError("Epic no pudo iniciar una sesión OAuth segura")
+            }
+        }
         return true
     }
 
@@ -248,7 +262,7 @@ class StoreConnectionActivity : ComponentActivity() {
         lifecycleScope.launch {
             runCatching {
                 val identity = withContext(Dispatchers.IO) {
-                    EpicStoreClient.exchangeCode(code)
+                    EpicStoreClient.exchangeCode(code, epicState.orEmpty())
                 }
                 val authorization = EpicIntegrationPolicy.authorizeAccount(
                     intent.getStringExtra(EXTRA_EXPECTED_EPIC_ID),
@@ -404,13 +418,27 @@ private object SteamStoreClient {
 }
 
 private object EpicStoreClient {
-    fun exchangeCode(code: String): EpicAccountIdentity {
+    fun registerState(state: String): Boolean {
+        val backendUrl = EpicAuthSecurity.requireSecureBackendUrl(
+            BuildConfig.EPIC_AUTH_BACKEND_URL
+        )
+        val result = postJson(
+            backendUrl,
+            JSONObject().put("action", "begin").put("state", state)
+        )
+        return result.optBoolean("state_accepted")
+    }
+
+    fun exchangeCode(code: String, state: String): EpicAccountIdentity {
         val backendUrl = EpicAuthSecurity.requireSecureBackendUrl(
             BuildConfig.EPIC_AUTH_BACKEND_URL
         )
         val json = postJson(
             backendUrl,
-            JSONObject().put("code", code)
+            JSONObject()
+                .put("action", "exchange")
+                .put("code", code)
+                .put("state", state)
         )
         val accountId = json.getString("account_id")
         val displayName = json.optString("displayName").ifBlank { "Epic Games" }
