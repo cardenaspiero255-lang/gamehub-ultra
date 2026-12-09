@@ -1,4 +1,4 @@
-""""Verify Supabase deployment configuration using the Python standard library.
+"""Verify Supabase deployment configuration using the Python standard library.
 
 This test runs offline in GitHub Actions. No Supabase credentials are accessed.
 """
