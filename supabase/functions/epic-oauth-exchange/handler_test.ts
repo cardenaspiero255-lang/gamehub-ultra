@@ -344,7 +344,11 @@ Deno.test(
     },
   });
   const result = await handler(
-    request({ action: "exchange", code: "one-time-authorization-code", state: validState }),
+    request({
+      action: "exchange",
+      code: "one-time-authorization-code",
+      state: validState,
+    }),
   );
   const payload = await result.json();
   assert(result.status === 403, "missing consented profile must be rejected");
