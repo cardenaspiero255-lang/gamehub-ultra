@@ -102,12 +102,14 @@ Deno.test(
           return Promise.resolve(consumeResponse(true));
         }
         if (url === "https://api.epicgames.dev/epic/oauth/v2/token") {
-          return response({
-            access_token: "sensitive-access-token",
-            refresh_token: "sensitive-refresh-token",
-            account_id: accountId,
-            expires_in: 7200,
-          });
+          return Promise.resolve(
+            response({
+              access_token: "sensitive-access-token",
+              refresh_token: "sensitive-refresh-token",
+              account_id: accountId,
+              expires_in: 7200,
+            }),
+          );
         }
         if (url.startsWith("https://api.epicgames.dev/epic/id/v2/accounts?")) {
           return Promise.resolve(
@@ -236,7 +238,7 @@ Deno.test(
         const url = String(input);
         calls.push({ url, init });
         if (url.endsWith("/rpc/consume_epic_oauth_state")) {
-          return consumeResponse(true);
+          return Promise.resolve(consumeResponse(true));
         }
         if (url.endsWith("/token")) {
           return Promise.resolve(
@@ -349,10 +351,12 @@ Deno.test(
       fetcher: (input) => {
         calls++;
         if (String(input).endsWith("/rpc/consume_epic_oauth_state")) {
-          return consumeResponse(true);
+          return Promise.resolve(consumeResponse(true));
         }
         if (String(input).endsWith("/token")) {
-          return response({ access_token: "ephemeral", account_id: accountId });
+          return Promise.resolve(
+            response({ access_token: "ephemeral", account_id: accountId }),
+          );
         }
         return Promise.resolve(response([]));
       },
@@ -381,7 +385,7 @@ Deno.test(
       env: configuredEnv,
       fetcher: (input) => {
         if (String(input).endsWith("/rpc/consume_epic_oauth_state")) {
-          return consumeResponse(true);
+          return Promise.resolve(consumeResponse(true));
         }
         return Promise.resolve(
           response({ access_token: "ephemeral", account_id: "nickname" }),
