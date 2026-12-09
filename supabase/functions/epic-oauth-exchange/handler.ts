@@ -26,7 +26,7 @@ function validAuthorizationCode(value: unknown): value is string {
     value.length > 0 &&
     value.length <= 2048 &&
     value === value.trim() &&
-    !/\\s/.test(value) &&
+    !/\s/.test(value) &&
     !Array.from(value).some((character) => {
       const code = character.codePointAt(0) ?? 0;
       return code <= 0x1f || code === 0x7f;
