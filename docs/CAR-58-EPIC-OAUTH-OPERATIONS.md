@@ -1,42 +1,73 @@
-# CAR-58 — Epic Integration 2.0: OAuth, privacy and integration boundary
+# CAR-58 — Epic Integration 2.0: supported OAuth account linking
 
-## What the Android client can verify locally
+## Implemented client contract
 
-- A request uses Epic's documented authorization endpoint, `https://www.epicgames.com/id/authorize`, with `response_type=code`, `scope=basic_profile`, a 64-hex random `state`, and the redirect URI registered by the owner.
-- Only the exact HTTPS registered redirect is intercepted. A callback without a matching `state` and a unique, valid authorization `code` is rejected. The client no longer extracts authorization codes from page text or cookies.
-- When a specific Epic account is selected for `SYNC`, the authenticated 32-hex account ID must match that public identity. A different account, vanity name, or malformed ID is rejected before persistence.
-- The client retains only nonsecret public account/library metadata. The access token remains in memory during an authorized fetch; token serialization was removed.
-- Remote errors during identity verification or library fetch leave existing local library metadata unchanged. Each successful replacement remains scoped to a single account.
-- Cached metadata is explicitly labeled as unverified or stale; the UI must never claim a live Epic session from a cached timestamp.
+- GameHub opens Epic's documented authorization endpoint: `https://www.epicgames.com/id/authorize`.
+- The authorization request uses the project's own OAuth client ID, the exact HTTPS redirect registered to that client, `response_type=code`, `scope=basic_profile`, and a fresh cryptographically random 64-character hexadecimal `state`.
+- The Android callback parser accepts exactly one code and one matching state on the configured redirect. Foreign origins, fragments, provider errors, duplicate parameters, blank codes and malformed values are rejected.
+- Epic client IDs are opaque alphanumeric identifiers; they are not assumed to be 32-character hexadecimal values.
+- Android sends the one-time code to the project's HTTPS Supabase Edge Function. It does not send a client secret, access token or refresh token.
+- The Edge Function exchanges the code with Epic using the client ID and client secret stored only as server-side Supabase Function secrets. It resolves the consented account profile using the access token in server memory, then returns only `account_id` and `displayName`.
+- Tokens and authorization codes are not logged, persisted, returned to Android, or written to the local library. The client checks the authenticated account ID against the selected account before updating account metadata.
+- Existing cached game metadata is not deleted or replaced by an OAuth identity refresh.
 
-## Required owner configuration (not included in source control)
+## Required owner configuration
 
-Create and configure a **separate, owned** Epic Account Services OAuth client under an Epic Developer Portal product. Configure the HTTPS redirect URI there and satisfy Epic's applicable consent, scope and brand review requirements.
+### Epic Developer Portal
 
-Provide these build-time **nonsecret** values to the Android build:
+Create an owned Epic Account Services OAuth client in the [Epic Developer Portal](https://dev.epicgames.com/portal/). Configure the exact HTTPS redirect URI that GameHub will use, enable the Basic Profile permission, complete applicable consent/review requirements, and obtain its client ID, client secret and deployment ID.
 
-| Setting | Purpose |
+The client ID is public configuration. The client secret is a credential and must never be committed or placed in Android, GitHub Actions variables, Gradle properties, logs, or chat.
+
+### Supabase Edge Function secrets
+
+Deploy only the `epic-oauth-exchange` function after adding these secrets to the Supabase project's Edge Function secrets:
+
+| Secret | Value |
 | --- | --- |
-| `EPIC_OAUTH_CLIENT_ID` | Epic OAuth client ID for this project; not the launcher/client ID of another app |
-| `EPIC_OAUTH_REDIRECT_URI` | HTTPS redirect URI registered to that client |
-| `EPIC_AUTH_BACKEND_URL` | HTTPS backend endpoint for exchanging the one-time authorization code |
+| `EPIC_CLIENT_ID` | The owned Epic OAuth client ID |
+| `EPIC_CLIENT_SECRET` | The client secret from Epic Developer Portal |
+| `EPIC_REDIRECT_URI` | The exact registered HTTPS redirect URI |
+| `EPIC_DEPLOYMENT_ID` | The Epic deployment configured for this application |
 
-The backend must validate the client, redirect URI and code, then exchange the code with Epic using the **client secret only server-side**. Never put an Epic client secret, refresh token or long-lived bearer token in Android BuildConfig, committed Gradle properties, logs, intents, or local plain preferences.
+The function URL must be used as the Android backend endpoint:
 
-Without a configured client, matching redirect and backend, the Android Epic connector **fails closed** with an actionable message. Do not attempt to bypass official login with embedded credentials, reuse another product's OAuth client, scrape page text, or automate an unsupported login path.
+`https://<SUPABASE_PROJECT_REF>.supabase.co/functions/v1/epic-oauth-exchange`
 
-## Scope and limitations
+The function is configured with `verify_jwt = false` for the native client code-exchange request. This exception applies only to this one function. It accepts only POST requests with a bounded one-time authorization code, reads every Epic credential from server-side secrets, exchanges the code against Epic's official token endpoint, resolves the consented profile, returns no tokens, and sets `Cache-Control: no-store`. Do not disable JWT verification for any other function.
 
-Official Epic Account Services documentation establishes OAuth authorization and permitted user profile scopes. It does **not automatically grant** third-party apps a general-purpose entitlement to read a user's entire purchased Epic Games Store library.
+### GitHub Actions build configuration
 
-The preexisting `EpicStoreClient.fetchLibrary` uses a library endpoint that must be reviewed for supported access, consent, and permissions before treating end-to-end owned-games import as a production capability. If Epic does not support the required permission, report the unsupported boundary and rely only on already authorized, locally cached public metadata. A successful local unit test is **not** proof of an Epic login or EGS entitlement in production.
+Set these repository **variables** (not secrets), using the same values configured in Epic and Supabase:
 
-References:
-- Official Epic Account Services setup: https://dev.epicgames.com/docs/epic-online-services/accounts-and-social/eos-epic-account-services/getting-started
-- Official Auth Web APIs: https://dev.epicgames.com/docs/web-api-ref/authentication
+| Variable | Purpose |
+| --- | --- |
+| `EPIC_AUTH_BACKEND_URL` | Full Supabase Edge Function URL shown above |
+| `EPIC_OAUTH_CLIENT_ID` | Owned Epic client ID |
+| `EPIC_OAUTH_REDIRECT_URI` | Exact registered HTTPS redirect URI |
 
-## CAR-29 release gate
+The existing `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` build secrets are used to identify the Supabase project request. The Edge Function secrets must be configured separately in Supabase; GitHub Actions must not receive the Epic client secret.
 
-Do not merge CAR-58 while applicable required checks or review threads are open, the patch's executable-line JaCoCo coverage is below 90%, backend integration cannot be verified, or any security assumption is unresolved. CAR-58 is a staged implementation until external prerequisites are met.
+Without these owner-controlled values, the connector fails closed. No fake client ID, launcher credential, private redirect, or embedded Epic secret is used.
 
-Keep the consolidated physical-device validation campaign deferred until after CAR-69.
+## Explicit library-access boundary
+
+This CAR now links and verifies an Epic Account Services identity. **It does not claim to import the user's entire Epic Games Store purchase library.**
+
+Epic's official Auth `basic_profile` scope provides account profile information; it is not a general permission to enumerate all EGS purchases. Epic's Ecom APIs are intended for ownership/entitlement checks for a developer's own configured product and require Epic Games Store onboarding plus Ecom enabled in the applicable client policy. The previous `library-service.live.use1a.on.epicgames.com` endpoint is not in Epic's documented Web API reference; it has been removed from the client implementation and must not be reintroduced as a supported public API.
+
+Full global EGS library import remains out of scope until Epic provides explicit supported API access and the corresponding approval/permissions for this use case. Cached data from older builds is retained and labelled as unverified or stale; a recent cache timestamp never proves a live Epic session.
+
+## Validation and release requirements
+
+- Run the Deno format, lint and unit tests for the new Edge Function.
+- Run Android Build, lint, unit-test shards, JaCoCo aggregation and the CAR-29 patch coverage gate on the exact final commit.
+- Preserve all CAR-29 checks and privileged review requirements. Do not merge with failing checks or unresolved security threads.
+- Physical validation remains deferred to the single campaign after CAR-69, as recorded in issue #250. This does not certify a real Epic account login without the owner-provided Epic and Supabase configuration.
+
+## Official references
+
+- [Epic Account Services — Get Started](https://dev.epicgames.com/docs/epic-online-services/accounts-and-social/eos-epic-account-services/getting-started)
+- [Epic Auth Web APIs](https://dev.epicgames.com/docs/web-api-ref/authentication)
+- [Epic Ecom Web APIs](https://dev.epicgames.com/docs/web-api-ref/ecom-web-apis)
+- [Epic EOS Web API introduction](https://dev.epicgames.com/docs/web-api-ref/introduction)
