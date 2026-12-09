@@ -186,6 +186,27 @@ export function createEpicOAuthHandler(
       return json({ error: "INVALID_AUTHORIZATION_CODE" }, 400);
     }
 
+    // Configuration is sourced exclusively from server-side Edge Function secrets.
+    const clientId = dependencies.env("EPIC_CLIENT_ID")?.trim() ?? "";
+    const clientSecret = dependencies.env("EPIC_CLIENT_SECRET") ?? "";
+    let redirectUri: string;
+    const deploymentId = dependencies.env("EPIC_DEPLOYMENT_ID")?.trim() ?? "";
+    try {
+      redirectUri = secureRedirectUri(
+        dependencies.env("EPIC_REDIRECT_URI")?.trim() ?? "",
+      );
+    } catch {
+      return json({ error: "EPIC_BACKEND_NOT_CONFIGURED" }, 503);
+    }
+    if (
+      !CLIENT_ID_PATTERN.test(clientId) ||
+      !clientSecret ||
+      clientSecret.length > 512 ||
+      !deploymentId
+    ) {
+      return json({ error: "EPIC_BACKEND_NOT_CONFIGURED" }, 503);
+    }
+
     try {
       // Atomic delete makes each state usable once and binds a code to a state registered
       // before the authorization page was opened.
@@ -206,27 +227,6 @@ export function createEpicOAuthHandler(
       }
     } catch {
       return json({ error: "OAUTH_STATE_VALIDATION_UNAVAILABLE" }, 503);
-    }
-
-    // Configuration is sourced exclusively from server-side Edge Function secrets.
-    const clientId = dependencies.env("EPIC_CLIENT_ID")?.trim() ?? "";
-    const clientSecret = dependencies.env("EPIC_CLIENT_SECRET") ?? "";
-    let redirectUri: string;
-    const deploymentId = dependencies.env("EPIC_DEPLOYMENT_ID")?.trim() ?? "";
-    try {
-      redirectUri = secureRedirectUri(
-        dependencies.env("EPIC_REDIRECT_URI")?.trim() ?? "",
-      );
-    } catch {
-      return json({ error: "EPIC_BACKEND_NOT_CONFIGURED" }, 503);
-    }
-    if (
-      !CLIENT_ID_PATTERN.test(clientId) ||
-      !clientSecret ||
-      clientSecret.length > 512 ||
-      !deploymentId
-    ) {
-      return json({ error: "EPIC_BACKEND_NOT_CONFIGURED" }, 503);
     }
 
     try {
