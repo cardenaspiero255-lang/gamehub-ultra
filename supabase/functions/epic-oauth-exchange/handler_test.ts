@@ -44,9 +44,9 @@ Deno.test(
     const calls: Array<{ url: string; init: RequestInit }> = [];
     const handler = createEpicOAuthHandler({
       env: configuredEnv,
-      fetcher: async (input, init = {}) => {
+      fetcher: (input, init = {}) => {
         calls.push({ url: String(input), init });
-        return response({}, 201);
+        return Promise.resolve(response({}, 201));
       },
     });
 
@@ -95,11 +95,11 @@ Deno.test(
     const calls: Array<{ url: string; init: RequestInit }> = [];
     const handler = createEpicOAuthHandler({
       env: configuredEnv,
-      fetcher: async (input, init = {}) => {
+      fetcher: (input, init = {}) => {
         const url = String(input);
         calls.push({ url, init });
         if (url === supabaseUrl + "/rest/v1/rpc/consume_epic_oauth_state") {
-          return consumeResponse(true);
+          return Promise.resolve(consumeResponse(true));
         }
         if (url === "https://api.epicgames.dev/epic/oauth/v2/token") {
           return response({
@@ -110,7 +110,7 @@ Deno.test(
           });
         }
         if (url.startsWith("https://api.epicgames.dev/epic/id/v2/accounts?")) {
-          return response([{ accountId, displayName: "Epic Player" }]);
+          return Promise.resolve(response([{ accountId, displayName: "Epic Player" }]));
         }
         throw new Error("Unexpected provider URL");
       },
@@ -204,9 +204,9 @@ Deno.test(
     let providerCalls = 0;
     const handler = createEpicOAuthHandler({
       env: configuredEnv,
-      fetcher: async () => {
+      fetcher: () => {
         providerCalls++;
-        return consumeResponse(false);
+        return Promise.resolve(consumeResponse(false));
       },
     });
     const result = await handler(
@@ -230,16 +230,16 @@ Deno.test(
     const calls: Array<{ url: string; init: RequestInit }> = [];
     const handler = createEpicOAuthHandler({
       env: configuredEnv,
-      fetcher: async (input, init = {}) => {
+      fetcher: (input, init = {}) => {
         const url = String(input);
         calls.push({ url, init });
         if (url.endsWith("/rpc/consume_epic_oauth_state")) {
           return consumeResponse(true);
         }
         if (url.endsWith("/token")) {
-          return response({ access_token: "ephemeral", account_id: accountId });
+          return Promise.resolve(response({ access_token: "ephemeral", account_id: accountId }));
         }
-        return response([{ accountId, displayName: "Player" }]);
+        return Promise.resolve(response([{ accountId, displayName: "Player" }]));
       },
     });
 
@@ -274,8 +274,8 @@ Deno.test(
   async () => {
     const handler = createEpicOAuthHandler({
       env: configuredEnv,
-      fetcher: async () => {
-        throw new Error("fetch must not run");
+      fetcher: () => {
+        return Promise.reject(new Error("fetch must not run"));
       },
     });
     const get = await handler(request({}, "GET"));
@@ -311,9 +311,9 @@ Deno.test(
         if (name === "SUPABASE_SERVICE_ROLE_KEY") return serviceRoleKey;
         return undefined;
       },
-      fetcher: async () => {
+      fetcher: () => {
         fetches++;
-        return response({});
+        return Promise.resolve(response({}));
       },
     });
     const result = await handler(
@@ -340,7 +340,7 @@ Deno.test(
     let calls = 0;
     const handler = createEpicOAuthHandler({
       env: configuredEnv,
-      fetcher: async (input) => {
+      fetcher: (input) => {
         calls++;
         if (String(input).endsWith("/rpc/consume_epic_oauth_state")) {
           return consumeResponse(true);
@@ -348,7 +348,7 @@ Deno.test(
         if (String(input).endsWith("/token")) {
           return response({ access_token: "ephemeral", account_id: accountId });
         }
-        return response([]);
+        return Promise.resolve(response([]));
       },
     });
     const result = await handler(
@@ -373,11 +373,11 @@ Deno.test(
   async () => {
     const handler = createEpicOAuthHandler({
       env: configuredEnv,
-      fetcher: async (input) => {
+      fetcher: (input) => {
         if (String(input).endsWith("/rpc/consume_epic_oauth_state")) {
           return consumeResponse(true);
         }
-        return response({ access_token: "ephemeral", account_id: "nickname" });
+        return Promise.resolve(response({ access_token: "ephemeral", account_id: "nickname" }));
       },
     });
     const result = await handler(
