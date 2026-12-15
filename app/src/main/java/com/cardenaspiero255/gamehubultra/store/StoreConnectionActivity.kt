@@ -69,6 +69,18 @@ class StoreConnectionActivity : ComponentActivity() {
     private var steamStartedAt = 0L
     private var steamInFlight = false
     private var epicState: String? = null
+    internal var epicOAuthConfigurationOverride: EpicOAuthConfiguration? = null
+    internal var epicStateRegistrar: (String) -> Boolean = EpicStoreClient::registerState
+    internal var epicCodeExchanger: (String, String) -> EpicAccountIdentity = EpicStoreClient::exchangeCode
+    internal var epicAccountPersister: suspend (EpicAccountIdentity) -> Unit = { identity ->
+        withContext(Dispatchers.IO) {
+            accountsRepository.upsert(
+                GamePlatform.EPIC_GAMES,
+                identity.displayName.ifBlank { "Epic Games" },
+                identity.accountId
+            )
+        }
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -101,17 +113,16 @@ class StoreConnectionActivity : ComponentActivity() {
                 )
             }
             GamePlatform.EPIC_GAMES -> {
-                startEpicAuthorization(
-                    EpicOAuthConfiguration(
-                        backendUrl = resolveEpicAuthBackendUrl(
-                            isDebug = BuildConfig.DEBUG,
-                            testOverride = null,
-                            configuredUrl = BuildConfig.EPIC_AUTH_BACKEND_URL
-                        ),
-                        clientId = BuildConfig.EPIC_OAUTH_CLIENT_ID,
-                        redirectUri = BuildConfig.EPIC_OAUTH_REDIRECT_URI
-                    )
+                val config = epicOAuthConfigurationOverride ?: EpicOAuthConfiguration(
+                    backendUrl = resolveEpicAuthBackendUrl(
+                        isDebug = BuildConfig.DEBUG,
+                        testOverride = null,
+                        configuredUrl = BuildConfig.EPIC_AUTH_BACKEND_URL
+                    ),
+                    clientId = BuildConfig.EPIC_OAUTH_CLIENT_ID,
+                    redirectUri = BuildConfig.EPIC_OAUTH_REDIRECT_URI
                 )
+                startEpicAuthorization(config, epicStateRegistrar)
             }
         }
     }
@@ -159,6 +170,11 @@ class StoreConnectionActivity : ComponentActivity() {
     /** Installs the Epic callback boundary on an already-created WebView for Robolectric tests. */
     internal fun installEpicWebViewClientForTesting() {
         webView.webViewClient = StoreWebViewClient(GamePlatform.EPIC_GAMES)
+    }
+
+    internal fun handleEpicRedirectForTesting(uri: Uri, state: String) {
+        epicState = state
+        handleEpicRedirect(uri)
     }
 
     private inner class StoreWebViewClient(
@@ -267,7 +283,7 @@ class StoreConnectionActivity : ComponentActivity() {
         lifecycleScope.launch {
             runCatching {
                 val identity = withContext(Dispatchers.IO) {
-                    EpicStoreClient.exchangeCode(code, epicState.orEmpty())
+                    epicCodeExchanger(code, epicState.orEmpty())
                 }
                 val authorization = EpicIntegrationPolicy.authorizeAccount(
                     intent.getStringExtra(EXTRA_EXPECTED_EPIC_ID),
@@ -277,13 +293,7 @@ class StoreConnectionActivity : ComponentActivity() {
                     authorization == EpicAccountAuthorization.NEW_CONNECTION ||
                         authorization == EpicAccountAuthorization.MATCHED_ACCOUNT
                 ) { "Epic account identity could not be verified" }
-                withContext(Dispatchers.IO) {
-                    accountsRepository.upsert(
-                        GamePlatform.EPIC_GAMES,
-                        identity.displayName.ifBlank { "Epic Games" },
-                        identity.accountId
-                    )
-                }
+                epicAccountPersister(identity)
                 finishSuccess(
                     "Epic Games conectado · cuenta verificada. La biblioteca completa requiere acceso Ecom autorizado."
                 )
