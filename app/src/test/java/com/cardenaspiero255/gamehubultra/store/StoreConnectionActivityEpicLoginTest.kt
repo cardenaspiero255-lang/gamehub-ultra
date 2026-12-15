@@ -21,6 +21,20 @@ import java.util.concurrent.atomic.AtomicReference
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class StoreConnectionActivityEpicLoginTest {
+    private fun awaitMainLooper(
+        latch: CountDownLatch,
+        timeout: Long,
+        unit: TimeUnit
+    ): Boolean {
+        val deadline = System.nanoTime() + unit.toNanos(timeout)
+        val mainLooper = Shadows.shadowOf(Looper.getMainLooper())
+        while (latch.count > 0 && System.nanoTime() < deadline) {
+            mainLooper.idleFor(10, TimeUnit.MILLISECONDS)
+            Thread.yield()
+        }
+        mainLooper.idle()
+        return latch.count == 0L
+    }
     @Test
     fun epicAuthBackendOverrideIsRestrictedToDebugAndRejectsBlankValues() {
         assertEquals(
@@ -166,7 +180,7 @@ class StoreConnectionActivityEpicLoginTest {
                 state,
                 registeredRedirect = redirect
             )
-            assertTrue(completed.await(2, TimeUnit.SECONDS))
+            assertTrue(awaitMainLooper(completed, 2, TimeUnit.SECONDS))
             Shadows.shadowOf(Looper.getMainLooper()).idle()
             assertEquals(identity, persisted.get())
         } finally {
