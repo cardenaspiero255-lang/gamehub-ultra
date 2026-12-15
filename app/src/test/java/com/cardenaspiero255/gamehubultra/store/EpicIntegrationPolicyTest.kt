@@ -118,7 +118,7 @@ class EpicIntegrationPolicyTest {
         assertNull(code("$redirect with spaces?state=$state&code=token", state))
     }
 
-    @Test fun officialAuthorizeUrlUsesConfiguredClientRedirectAndState()() {
+    @Test fun officialAuthorizeUrlUsesConfiguredClientRedirectAndState() {
         val url = EpicIntegrationPolicy.authorizationUrl(clientId, redirect, state)
         assertContains(url, "https://www.epicgames.com/id/authorize?")
         assertContains(url, "client_id=$clientId")
