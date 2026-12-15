@@ -28,6 +28,23 @@ import java.util.concurrent.TimeUnit
  * Exercise the Android integration boundary, not only the pure OAuth parser.
  * A foreign redirect must never be consumed or yield an authorization code.
  */
+
+private fun awaitMainLooperUntil(
+    timeout: Long,
+    unit: TimeUnit,
+    condition: () -> Boolean,
+): Boolean {
+    val deadline = System.nanoTime() + unit.toNanos(timeout)
+    val mainLooper = Shadows.shadowOf(Looper.getMainLooper())
+    while (System.nanoTime() < deadline) {
+        mainLooper.idleFor(10, TimeUnit.MILLISECONDS)
+        if (condition()) return true
+        Thread.yield()
+    }
+    mainLooper.idle()
+    return condition()
+}
+
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class EpicOAuthActivityBoundaryTest {
@@ -43,17 +60,29 @@ class EpicOAuthActivityBoundaryTest {
                 clientId = "xyza7891lhxMVYGCON7LgnKZZ8HQGD5H",
                 redirectUri = "https://upkmszocqiqslrxuxevx.supabase.co/functions/v1/epic-oauth-exchange"
             )
+            val outer = activity.findViewById<FrameLayout>(android.R.id.content)
+            val content = outer.getChildAt(0) as FrameLayout
+            val webView = content.getChildAt(0) as WebView
+            val shadowWebView = Shadows.shadowOf(webView)
             val registered = CountDownLatch(1)
             assertTrue(activity.startEpicAuthorization(config) {
                 registered.countDown()
                 true
             })
-            assertTrue(registered.await(2, TimeUnit.SECONDS))
-            Shadows.shadowOf(Looper.getMainLooper()).idle()
-            val outer = activity.findViewById<FrameLayout>(android.R.id.content)
-            val content = outer.getChildAt(0) as FrameLayout
-            val webView = content.getChildAt(0) as WebView
-            val loadedUrl = checkNotNull(Shadows.shadowOf(webView).lastLoadedUrl)
+            assertTrue(
+                awaitMainLooperUntil(2, TimeUnit.SECONDS) {
+                    registered.count == 0L &&
+                        shadowWebView.lastLoadedUrl?.let { loaded ->
+                            runCatching {
+                                val loadedUri = URI(loaded)
+                                loadedUri.host == "www.epicgames.com" &&
+                                    loadedUri.path == "/id/authorize"
+                            }.getOrDefault(false)
+                        } == true
+                },
+                "Epic authorization URL was not loaded after state registration",
+            )
+            val loadedUrl = checkNotNull(shadowWebView.lastLoadedUrl)
             val uri = URI(loadedUrl)
             val params = uri.rawQuery.split("&").associate { raw ->
                 val pair = raw.split("=", limit = 2)
