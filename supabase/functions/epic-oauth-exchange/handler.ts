@@ -10,6 +10,55 @@ const CLIENT_ID_PATTERN = /^[A-Za-z0-9._~-]{16,128}$/;
 const STATE_PATTERN = /^[0-9a-f]{64}$/i;
 const STATE_TTL_SECONDS = 600;
 
+const MAX_REQUEST_BODY_BYTES = 8192;
+
+class RequestBodyTooLargeError extends Error {
+  constructor() {
+    super("Request body exceeds the allowed size");
+    this.name = "RequestBodyTooLargeError";
+  }
+}
+
+/** Read the request as a bounded byte stream; Content-Length is only a fast-path hint. */
+async function readJsonBody(
+  request: Request,
+  maxBytes: number,
+): Promise<unknown> {
+  if (!request.body) {
+    throw new SyntaxError("Request body is required");
+  }
+
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      totalBytes += value.byteLength;
+      if (totalBytes > maxBytes) {
+        await reader.cancel().catch(() => undefined);
+        throw new RequestBodyTooLargeError();
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  const bytes = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+
+  const source = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  return JSON.parse(source);
+}
+
+
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -115,14 +164,20 @@ export function createEpicOAuthHandler(
     }
 
     const declaredLength = Number(request.headers.get("content-length") ?? "0");
-    if (Number.isFinite(declaredLength) && declaredLength > 8192) {
+    if (
+      Number.isFinite(declaredLength) &&
+      declaredLength > MAX_REQUEST_BODY_BYTES
+    ) {
       return json({ error: "INVALID_REQUEST" }, 413);
     }
 
     let payload: unknown;
     try {
-      payload = await request.json();
-    } catch {
+      payload = await readJsonBody(request, MAX_REQUEST_BODY_BYTES);
+    } catch (error) {
+      if (error instanceof RequestBodyTooLargeError) {
+        return json({ error: "INVALID_REQUEST" }, 413);
+      }
       return json({ error: "INVALID_JSON" }, 400);
     }
 
