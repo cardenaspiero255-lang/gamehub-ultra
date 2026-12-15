@@ -28,6 +28,7 @@ dependencyResolutionManagement {
                 includeGroup("junit")
                 includeGroup("org.bouncycastle")
                 includeGroup("net.bytebuddy")
+                includeGroup("com.google.guava")
             }
         }
         mavenCentral()
