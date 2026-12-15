@@ -58,7 +58,6 @@ async function readJsonBody(
   return JSON.parse(source);
 }
 
-
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
