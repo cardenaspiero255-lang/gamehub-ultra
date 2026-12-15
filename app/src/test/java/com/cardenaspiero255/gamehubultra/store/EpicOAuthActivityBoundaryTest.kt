@@ -39,9 +39,9 @@ class EpicOAuthActivityBoundaryTest {
         try {
             val activity = controller.create().get()
             val config = EpicOAuthConfiguration(
-                backendUrl = "https://api.example.test/epic/oauth/exchange",
+                backendUrl = "https://upkmszocqiqslrxuxevx.supabase.co/functions/v1/epic-oauth-exchange",
                 clientId = "xyza7891lhxMVYGCON7LgnKZZ8HQGD5H",
-                redirectUri = "https://accounts.example.test/oauth/epic/callback"
+                redirectUri = "https://upkmszocqiqslrxuxevx.supabase.co/functions/v1/epic-oauth-exchange"
             )
             val registered = CountDownLatch(1)
             assertTrue(activity.startEpicAuthorization(config) {
