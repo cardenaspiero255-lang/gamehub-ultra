@@ -61,6 +61,7 @@ def robolectric_mirror_contract_cases() -> None:
         "junit",
         "org.bouncycastle",
         "net.bytebuddy",
+        "com.google.guava",
     )
     missing_groups = [
         group for group in required_mirror_groups
