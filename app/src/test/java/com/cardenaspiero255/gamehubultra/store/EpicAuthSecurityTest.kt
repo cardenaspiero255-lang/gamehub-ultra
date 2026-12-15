@@ -37,4 +37,31 @@ class EpicAuthSecurityTest {
             )
         )
     }
+
+    @Test
+    fun debugOverrideMustRemainHttpsAndReleaseAlwaysUsesConfiguredBackend() {
+        assertEquals(
+            "https://debug.example.test/epic",
+            resolveEpicAuthBackendUrl(
+                isDebug = true,
+                testOverride = "  https://debug.example.test/epic  ",
+                configuredUrl = "https://production.example.test/epic"
+            )
+        )
+        assertEquals(
+            "https://production.example.test/epic",
+            resolveEpicAuthBackendUrl(
+                isDebug = false,
+                testOverride = "https://debug.example.test/epic",
+                configuredUrl = "https://production.example.test/epic"
+            )
+        )
+        assertFailsWith<IllegalArgumentException> {
+            resolveEpicAuthBackendUrl(
+                isDebug = true,
+                testOverride = "http://debug.example.test/epic",
+                configuredUrl = "https://production.example.test/epic"
+            )
+        }
+    }
 }
