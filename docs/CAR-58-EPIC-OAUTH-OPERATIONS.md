@@ -16,7 +16,11 @@
 
 ### Epic Developer Portal
 
-Create an owned Epic Account Services OAuth client in the [Epic Developer Portal](https://dev.epicgames.com/portal/). Configure the exact HTTPS redirect URI that GameHub will use, enable the Basic Profile permission, complete applicable consent/review requirements, and obtain its client ID, client secret and deployment ID.
+Create an owned Epic Account Services OAuth client in the [Epic Developer Portal](https://dev.epicgames.com/portal/). Register this exact HTTPS redirect URI (no trailing slash):
+
+`https://upkmszocqiqslrxuxevx.supabase.co/functions/v1/epic-oauth-exchange`
+
+The Android Epic WebView intercepts this exact origin and path before navigation, validates the returned `state` and single-use `code`, then posts the code to the same Edge Function for server-side exchange. Do not add query parameters or a trailing slash to the registered redirect. Enable the Basic Profile permission, complete applicable consent/review requirements, and obtain the client ID, client secret and deployment ID.
 
 The client ID is public configuration. The client secret is a credential and must never be committed or placed in Android, GitHub Actions variables, Gradle properties, logs, or chat.
 
@@ -30,12 +34,14 @@ Deploy only the `epic-oauth-exchange` function after adding these secrets to the
 | --- | --- |
 | `EPIC_CLIENT_ID` | The owned Epic OAuth client ID |
 | `EPIC_CLIENT_SECRET` | The client secret from Epic Developer Portal |
-| `EPIC_REDIRECT_URI` | The exact registered HTTPS redirect URI |
+| `EPIC_REDIRECT_URI` | `https://upkmszocqiqslrxuxevx.supabase.co/functions/v1/epic-oauth-exchange` |
 | `EPIC_DEPLOYMENT_ID` | The Epic deployment configured for this application |
 
-The function URL must be used as the Android backend endpoint:
+The function URL is also the exact Epic HTTPS redirect URI and the Android backend endpoint:
 
-`https://<SUPABASE_PROJECT_REF>.supabase.co/functions/v1/epic-oauth-exchange`
+`https://upkmszocqiqslrxuxevx.supabase.co/functions/v1/epic-oauth-exchange`
+
+The Epic callback is intercepted inside the native WebView; the Edge Function itself continues to accept only the app's authenticated-by-single-use-state JSON `POST` actions (`begin` and `exchange`). A normal external browser is not a supported callback client.
 
 The function is configured with `verify_jwt = false` because the native client does not have a Supabase user JWT. This is a narrowly reviewed exception: the function accepts only POST requests, registers a 64-character random OAuth state hash with a ten-minute expiry, atomically consumes that state once, rejects replayed/unknown/expired states, validates a bounded authorization code, reads Epic credentials only from server-side secrets, exchanges the code against Epic's official token endpoint, resolves the consented profile, returns no tokens, and sets `Cache-Control: no-store`. The deployment contract explicitly allows only two `verify_jwt = false` functions: this state-guarded OAuth endpoint and the separately HMAC-authenticated CAR webhook. Any other function configured without JWT verification fails the contract.
 
@@ -47,7 +53,7 @@ Set these repository **variables** (not secrets), using the same values configur
 | --- | --- |
 | `EPIC_AUTH_BACKEND_URL` | Full Supabase Edge Function URL shown above |
 | `EPIC_OAUTH_CLIENT_ID` | Owned Epic client ID |
-| `EPIC_OAUTH_REDIRECT_URI` | Exact registered HTTPS redirect URI |
+| `EPIC_OAUTH_REDIRECT_URI` | `https://upkmszocqiqslrxuxevx.supabase.co/functions/v1/epic-oauth-exchange` |
 
 The existing `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` build secrets are used to identify the Supabase project request. The Edge Function secrets must be configured separately in Supabase; GitHub Actions must not receive the Epic client secret.
 
