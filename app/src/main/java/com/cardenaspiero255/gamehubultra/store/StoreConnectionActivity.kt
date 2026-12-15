@@ -71,8 +71,12 @@ class StoreConnectionActivity : ComponentActivity() {
     private var epicState: String? = null
     private var epicRegisteredRedirectUri: String = BuildConfig.EPIC_OAUTH_REDIRECT_URI
     internal var epicOAuthConfigurationOverride: EpicOAuthConfiguration? = null
-    internal var epicStateRegistrar: (String) -> Boolean = EpicStoreClient::registerState
-    internal var epicCodeExchanger: (String, String) -> EpicAccountIdentity = EpicStoreClient::exchangeCode
+    internal var epicStateRegistrar: (String) -> Boolean = { state ->
+        EpicOAuthBackendClient(BuildConfig.EPIC_AUTH_BACKEND_URL).registerState(state)
+    }
+    internal var epicCodeExchanger: (String, String) -> EpicAccountIdentity = { code, state ->
+        EpicOAuthBackendClient(BuildConfig.EPIC_AUTH_BACKEND_URL).exchangeCode(code, state)
+    }
     internal var epicAccountPersister: suspend (EpicAccountIdentity) -> Unit = { identity ->
         withContext(Dispatchers.IO) {
             accountsRepository.upsert(
@@ -439,11 +443,15 @@ private object SteamStoreClient {
         }
 }
 
-private object EpicStoreClient {
+internal class EpicOAuthBackendClient(
+    private val configuredBackendUrl: String,
+    private val connectionFactory: (URL) -> HttpURLConnection = { url ->
+        url.openConnection() as HttpURLConnection
+    },
+    private val publishableKey: String = BuildConfig.SUPABASE_PUBLISHABLE_KEY
+) {
     fun registerState(state: String): Boolean {
-        val backendUrl = EpicAuthSecurity.requireSecureBackendUrl(
-            BuildConfig.EPIC_AUTH_BACKEND_URL
-        )
+        val backendUrl = EpicAuthSecurity.requireSecureBackendUrl(configuredBackendUrl)
         val result = postJson(
             backendUrl,
             JSONObject().put("action", "begin").put("state", state)
@@ -452,9 +460,7 @@ private object EpicStoreClient {
     }
 
     fun exchangeCode(code: String, state: String): EpicAccountIdentity {
-        val backendUrl = EpicAuthSecurity.requireSecureBackendUrl(
-            BuildConfig.EPIC_AUTH_BACKEND_URL
-        )
+        val backendUrl = EpicAuthSecurity.requireSecureBackendUrl(configuredBackendUrl)
         val json = postJson(
             backendUrl,
             JSONObject()
@@ -464,29 +470,26 @@ private object EpicStoreClient {
         )
         val accountId = json.getString("account_id")
         val displayName = json.optString("displayName").ifBlank { "Epic Games" }
-        require(EpicIntegrationPolicy.authorizeAccount(null, accountId) ==
-            EpicAccountAuthorization.NEW_CONNECTION) {
+        require(
+            EpicIntegrationPolicy.authorizeAccount(null, accountId) ==
+                EpicAccountAuthorization.NEW_CONNECTION
+        ) {
             "Epic backend returned an invalid account identifier"
         }
         return EpicAccountIdentity(accountId, displayName)
     }
 
-    private fun postJson(
-        url: String,
-        body: JSONObject
-    ): JSONObject {
-        val connection = URL(url).openConnection() as HttpURLConnection
-        connection.connectTimeout = 15_000
-        connection.readTimeout = 25_000
-        connection.requestMethod = "POST"
-        connection.doOutput = true
-        connection.setRequestProperty(
-            "Content-Type",
-            "application/json; charset=utf-8"
-        )
-        connection.instanceFollowRedirects = false
-        connection.setRequestProperty("Accept", "application/json")
-        connection.setRequestProperty("apikey", BuildConfig.SUPABASE_PUBLISHABLE_KEY)
+    private fun postJson(url: String, body: JSONObject): JSONObject {
+        val connection = connectionFactory(URL(url)).apply {
+            connectTimeout = 15_000
+            readTimeout = 25_000
+            requestMethod = "POST"
+            doOutput = true
+            instanceFollowRedirects = false
+            setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            setRequestProperty("Accept", "application/json")
+            setRequestProperty("apikey", publishableKey)
+        }
         connection.outputStream.use {
             it.write(body.toString().toByteArray(Charsets.UTF_8))
         }
