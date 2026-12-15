@@ -53,6 +53,24 @@ def robolectric_mirror_contract_cases() -> None:
     mirror_block = repositories[mirror_index:central_index]
     if 'includeGroup("org.robolectric")' not in mirror_block:
         raise SystemExit("Robolectric mirror must be content-filtered to org.robolectric")
+    required_mirror_groups = (
+        "org.robolectric",
+        "org.jetbrains.kotlin",
+        "org.jetbrains.kotlinx",
+        "org.mockito",
+        "junit",
+        "org.bouncycastle",
+        "net.bytebuddy",
+    )
+    missing_groups = [
+        group for group in required_mirror_groups
+        if f'includeGroup("{group}")' not in mirror_block
+    ]
+    if missing_groups:
+        raise SystemExit(
+            "Google Maven Central mirror is missing required test dependency groups: "
+            + ", ".join(missing_groups)
+        )
 
     runtime_url = app_gradle.find('"robolectric.dependency.repo.url"')
     runtime_id = app_gradle.find('"robolectric.dependency.repo.id"')
