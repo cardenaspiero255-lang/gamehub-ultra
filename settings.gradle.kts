@@ -27,6 +27,7 @@ dependencyResolutionManagement {
                 includeGroup("org.mockito")
                 includeGroup("junit")
                 includeGroup("org.bouncycastle")
+                includeGroup("net.bytebuddy")
             }
         }
         mavenCentral()
