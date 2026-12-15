@@ -62,6 +62,14 @@ def robolectric_mirror_contract_cases() -> None:
         "org.bouncycastle",
         "net.bytebuddy",
         "com.google.guava",
+        "org.hamcrest",
+        "org.jspecify",
+        "com.google.auto.value",
+        "org.ow2.asm",
+        "com.almworks.sqlite4java",
+        "com.ibm.icu",
+        "com.google.errorprone",
+        "com.google.j2objc",
     )
     missing_groups = [
         group for group in required_mirror_groups
