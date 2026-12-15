@@ -29,6 +29,14 @@ dependencyResolutionManagement {
                 includeGroup("org.bouncycastle")
                 includeGroup("net.bytebuddy")
                 includeGroup("com.google.guava")
+                includeGroup("org.hamcrest")
+                includeGroup("org.jspecify")
+                includeGroup("com.google.auto.value")
+                includeGroup("org.ow2.asm")
+                includeGroup("com.almworks.sqlite4java")
+                includeGroup("com.ibm.icu")
+                includeGroup("com.google.errorprone")
+                includeGroup("com.google.j2objc")
             }
         }
         mavenCentral()
