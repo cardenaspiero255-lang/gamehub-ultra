@@ -406,3 +406,42 @@ Deno.test(
     );
   },
 );
+
+
+Deno.test(
+  "Epic OAuth enforces the request-body limit when Content-Length is absent",
+  async () => {
+    let fetches = 0;
+    const handler = createEpicOAuthHandler({
+      env: configuredEnv,
+      fetcher: () => {
+        fetches++;
+        return Promise.resolve(response({}, 201));
+      },
+    });
+    const oversizedPayload = JSON.stringify({
+      action: "begin",
+      state: validState,
+      padding: "x".repeat(9000),
+    });
+    const oversizedRequest = new Request(
+      "https://edge.example.test/epic-oauth-exchange",
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: oversizedPayload,
+      },
+    );
+
+    assert(
+      oversizedRequest.headers.get("content-length") === null,
+      "regression must exercise a streamed request without Content-Length",
+    );
+    const result = await handler(oversizedRequest);
+    assert(result.status === 413, "oversized request body must be rejected");
+    assert(
+      fetches === 0,
+      "oversized request must be rejected before any state-store side effect",
+    );
+  },
+);
