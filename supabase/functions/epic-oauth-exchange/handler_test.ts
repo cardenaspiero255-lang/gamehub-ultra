@@ -20,7 +20,7 @@ const serviceRoleKey = "server-only-supabase-service-role-key";
 const configuredEnv = (name: string): string | undefined => ({
   EPIC_CLIENT_ID: "xyza7891lhxMVYGCON7LgnKZZ8HQGD5H",
   EPIC_CLIENT_SECRET: "server-only-secret",
-  EPIC_REDIRECT_URI: "https://accounts.example.test/oauth/epic/callback",
+  EPIC_REDIRECT_URI: "https://upkmszocqiqslrxuxevx.supabase.co/functions/v1/epic-oauth-exchange",
   EPIC_DEPLOYMENT_ID: "deployment-123",
   SUPABASE_URL: supabaseUrl,
   SUPABASE_SERVICE_ROLE_KEY: serviceRoleKey,
@@ -184,7 +184,7 @@ Deno.test(
     );
     assert(
       form.get("redirect_uri") ===
-        "https://accounts.example.test/oauth/epic/callback",
+        "https://upkmszocqiqslrxuxevx.supabase.co/functions/v1/epic-oauth-exchange",
       "untrusted redirect URI used",
     );
     assert(
