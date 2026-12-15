@@ -11,7 +11,7 @@ import org.gradle.testing.jacoco.tasks.JacocoReport
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 // Supabase Edge Function endpoint doubles as the native WebView OAuth callback.
-const val defaultEpicOAuthRedirectUri =
+val defaultEpicOAuthRedirectUri =
     "https://upkmszocqiqslrxuxevx.supabase.co/functions/v1/epic-oauth-exchange"
 
 val epicAuthBackendUrl = providers.environmentVariable("EPIC_AUTH_BACKEND_URL")
