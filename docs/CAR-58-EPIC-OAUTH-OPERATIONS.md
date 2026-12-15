@@ -45,6 +45,8 @@ The function URL is also the exact Epic HTTPS redirect URI and the Android backe
 
 The Epic callback is intercepted inside the native WebView; the Edge Function itself continues to accept only the app's authenticated-by-single-use-state JSON `POST` actions (`begin` and `exchange`). A normal external browser is not a supported callback client.
 
+The handler enforces an 8 KiB request-body limit by counting streamed bytes and cancelling the stream as soon as the limit is crossed; `Content-Length` is only an early-rejection hint and is never trusted as the sole size check. Malformed JSON and invalid UTF-8 are rejected before any state-store or Epic provider operation. A regression test covers an oversized JSON body without a `Content-Length` header.
+
 The function is configured with `verify_jwt = false` because the native client does not have a Supabase user JWT. This is a narrowly reviewed exception: the function accepts only POST requests, registers a 64-character random OAuth state hash with a ten-minute expiry, atomically consumes that state once, rejects replayed/unknown/expired states, validates a bounded authorization code, reads Epic credentials only from server-side secrets, exchanges the code against Epic's official token endpoint, resolves the consented profile, returns no tokens, and sets `Cache-Control: no-store`. The deployment contract explicitly allows only two `verify_jwt = false` functions: this state-guarded OAuth endpoint and the separately HMAC-authenticated CAR webhook. Any other function configured without JWT verification fails the contract.
 
 ### GitHub Actions build configuration
