@@ -63,9 +63,9 @@ class StoreConnectionActivityEpicLoginTest {
         try {
             val activity = controller.get()
             val config = EpicOAuthConfiguration(
-                backendUrl = "https://api.example.test/functions/v1/epic-oauth-exchange",
+                backendUrl = "https://upkmszocqiqslrxuxevx.supabase.co/functions/v1/epic-oauth-exchange",
                 clientId = "xyza7891lhxMVYGCON7LgnKZZ8HQGD5H",
-                redirectUri = "https://accounts.example.test/oauth/epic/callback"
+                redirectUri = "https://upkmszocqiqslrxuxevx.supabase.co/functions/v1/epic-oauth-exchange"
             )
             val registeredState = AtomicReference<String?>()
             val registered = CountDownLatch(1)
