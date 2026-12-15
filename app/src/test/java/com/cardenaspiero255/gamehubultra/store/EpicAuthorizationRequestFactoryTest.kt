@@ -11,8 +11,8 @@ import kotlin.test.assertTrue
 /** Exercise real OAuth URL construction without requiring a provider account or live secrets. */
 class EpicAuthorizationRequestFactoryTest {
     private val clientId = "xyza7891lhxMVYGCON7LgnKZZ8HQGD5H"
-    private val redirect = "https://accounts.example.test/oauth/epic/callback"
-    private val backend = "https://api.example.test/epic/oauth/exchange"
+    private val redirect = "https://upkmszocqiqslrxuxevx.supabase.co/functions/v1/epic-oauth-exchange"
+    private val backend = "https://upkmszocqiqslrxuxevx.supabase.co/functions/v1/epic-oauth-exchange"
 
     @Test fun configuredClientProducesBoundRandomStateAndDocumentedOAuthParameters() {
         val first = EpicAuthorizationRequestFactory.create(backend, clientId, redirect)
