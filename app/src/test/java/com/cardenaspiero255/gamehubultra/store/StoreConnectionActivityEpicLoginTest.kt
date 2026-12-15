@@ -65,31 +65,27 @@ class StoreConnectionActivityEpicLoginTest {
 
     @Test
     fun epicLoginLoadsDocumentedAuthorizationEndpointWithRegisteredRedirectAndState() {
-        val intent = StoreConnectionActivity.newIntent(
-            RuntimeEnvironment.getApplication(),
-            GamePlatform.STEAM
+        val context = RuntimeEnvironment.getApplication()
+        val intent = StoreConnectionActivity.newIntent(context, GamePlatform.EPIC_GAMES)
+        val controller = Robolectric.buildActivity(StoreConnectionActivity::class.java, intent)
+        val activity = controller.get()
+        val config = EpicOAuthConfiguration(
+            backendUrl = "https://upkmszocqiqslrxuxevx.supabase.co/functions/v1/epic-oauth-exchange",
+            clientId = "xyza7891lhxMVYGCON7LgnKZZ8HQGD5H",
+            redirectUri = "https://upkmszocqiqslrxuxevx.supabase.co/functions/v1/epic-oauth-exchange"
         )
-        val controller = Robolectric.buildActivity(
-            StoreConnectionActivity::class.java,
-            intent
-        ).create()
+        val registeredState = AtomicReference<String?>()
+        val registered = CountDownLatch(1)
+        activity.epicOAuthConfigurationOverride = config
+        activity.epicStateRegistrar = { state ->
+            registeredState.set(state)
+            registered.countDown()
+            true
+        }
 
         try {
-            val activity = controller.get()
-            val config = EpicOAuthConfiguration(
-                backendUrl = "https://upkmszocqiqslrxuxevx.supabase.co/functions/v1/epic-oauth-exchange",
-                clientId = "xyza7891lhxMVYGCON7LgnKZZ8HQGD5H",
-                redirectUri = "https://upkmszocqiqslrxuxevx.supabase.co/functions/v1/epic-oauth-exchange"
-            )
-            val registeredState = AtomicReference<String?>()
-            val registered = CountDownLatch(1)
-            assertTrue(
-                activity.startEpicAuthorization(config) { state ->
-                    registeredState.set(state)
-                    registered.countDown()
-                    true
-                }
-            )
+            // Exercise the real Epic startup branch without making a backend request.
+            controller.create()
             assertTrue(registered.await(2, TimeUnit.SECONDS))
             Shadows.shadowOf(Looper.getMainLooper()).idle()
 
