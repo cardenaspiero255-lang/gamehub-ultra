@@ -37,9 +37,9 @@ class EpicOAuthBackendClientTest {
     @Test
     fun registerStatePostsOnlyBeginActionAndReturnsAcceptedState() {
         lateinit var connection: FakeConnection
-        val client = EpicOAuthBackendClient(backend) { url ->
+        val client = EpicOAuthBackendClient(backend, connectionFactory = { url ->
             FakeConnection(url, 200, """{"state_accepted":true}""").also { connection = it }
-        }
+        })
 
         assertTrue(client.registerState("a".repeat(64)))
         val request = org.json.JSONObject(connection.requestBytes.toString(Charsets.UTF_8))
@@ -52,9 +52,9 @@ class EpicOAuthBackendClientTest {
 
     @Test
     fun registerStateReturnsFalseWhenBackendDoesNotAcceptState() {
-        val client = EpicOAuthBackendClient(backend) { url ->
+        val client = EpicOAuthBackendClient(backend, connectionFactory = { url ->
             FakeConnection(url, 200, """{"state_accepted":false}""")
-        }
+        })
 
         assertFalse(client.registerState("b".repeat(64)))
     }
@@ -62,13 +62,13 @@ class EpicOAuthBackendClientTest {
     @Test
     fun exchangeCodePostsCodeAndStateAndReturnsOnlyPublicIdentity() {
         lateinit var connection: FakeConnection
-        val client = EpicOAuthBackendClient(backend) { url ->
+        val client = EpicOAuthBackendClient(backend, connectionFactory = { url ->
             FakeConnection(
                 url,
                 200,
                 """{"account_id":"$accountId","displayName":"Player One","access_token":"must-not-escape"}"""
             ).also { connection = it }
-        }
+        })
 
         assertEquals(
             EpicAccountIdentity(accountId, "Player One"),
@@ -82,9 +82,9 @@ class EpicOAuthBackendClientTest {
 
     @Test
     fun exchangeCodeUsesSafeFallbackForBlankDisplayName() {
-        val client = EpicOAuthBackendClient(backend) { url ->
+        val client = EpicOAuthBackendClient(backend, connectionFactory = { url ->
             FakeConnection(url, 200, """{"account_id":"$accountId","displayName":"  "}""")
-        }
+        })
 
         assertEquals(
             EpicAccountIdentity(accountId, "Epic Games"),
@@ -94,9 +94,9 @@ class EpicOAuthBackendClientTest {
 
     @Test
     fun exchangeCodeRejectsMalformedProviderAccountIdentifier() {
-        val client = EpicOAuthBackendClient(backend) { url ->
+        val client = EpicOAuthBackendClient(backend, connectionFactory = { url ->
             FakeConnection(url, 200, """{"account_id":"nickname","displayName":"Player"}""")
-        }
+        })
 
         assertFailsWith<IllegalArgumentException> {
             client.exchangeCode("one-time-code", "e".repeat(64))
@@ -105,9 +105,9 @@ class EpicOAuthBackendClientTest {
 
     @Test
     fun backendRejectsNonSuccessHttpResponseWithoutParsingErrorBodyAsIdentity() {
-        val client = EpicOAuthBackendClient(backend) { url ->
+        val client = EpicOAuthBackendClient(backend, connectionFactory = { url ->
             FakeConnection(url, 403, """{"error":"invalid_state","account_id":"$accountId"}""")
-        }
+        })
 
         assertFailsWith<IllegalStateException> {
             client.exchangeCode("one-time-code", "f".repeat(64))
@@ -116,9 +116,9 @@ class EpicOAuthBackendClientTest {
 
     @Test
     fun backendRejectsMalformedJsonResponse() {
-        val client = EpicOAuthBackendClient(backend) { url ->
+        val client = EpicOAuthBackendClient(backend, connectionFactory = { url ->
             FakeConnection(url, 200, """not-json""")
-        }
+        })
 
         assertFailsWith<org.json.JSONException> {
             client.exchangeCode("one-time-code", "0".repeat(64))
@@ -128,10 +128,10 @@ class EpicOAuthBackendClientTest {
     @Test
     fun backendUrlMustBeSecureBeforeOpeningConnection() {
         var opened = false
-        val client = EpicOAuthBackendClient("http://backend.example.test/token") { url ->
+        val client = EpicOAuthBackendClient("http://backend.example.test/token", connectionFactory = { url ->
             opened = true
             FakeConnection(url, 200, """{"state_accepted":true}""")
-        }
+        })
 
         assertFailsWith<IllegalArgumentException> {
             client.registerState("a".repeat(64))
