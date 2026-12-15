@@ -37,6 +37,8 @@ Deploy only the `epic-oauth-exchange` function after adding these secrets to the
 | `EPIC_REDIRECT_URI` | `https://upkmszocqiqslrxuxevx.supabase.co/functions/v1/epic-oauth-exchange` |
 | `EPIC_DEPLOYMENT_ID` | The Epic deployment configured for this application |
 
+`SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are runtime-provided Supabase environment variables; do not try to create custom secrets with the reserved `SUPABASE_` prefix. Only the four `EPIC_*` values in the table are owner-managed Edge Function secrets.
+
 The function URL is also the exact Epic HTTPS redirect URI and the Android backend endpoint:
 
 `https://upkmszocqiqslrxuxevx.supabase.co/functions/v1/epic-oauth-exchange`
