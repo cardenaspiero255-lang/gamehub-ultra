@@ -163,7 +163,8 @@ class StoreConnectionActivityEpicLoginTest {
         try {
             activity.handleEpicRedirectForTesting(
                 Uri.parse("$redirect?state=$state&code=opaque-auth-code"),
-                state
+                state,
+                registeredRedirect = redirect
             )
             assertTrue(completed.await(2, TimeUnit.SECONDS))
             Shadows.shadowOf(Looper.getMainLooper()).idle()
