@@ -6,6 +6,7 @@ import android.webkit.WebView
 import com.cardenaspiero255.gamehubultra.domain.GamePlatform
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import org.junit.runner.RunWith
@@ -183,4 +184,139 @@ class StoreConnectionActivityEpicLoginTest {
             controller.destroy()
         }
     }
+
+    private fun awaitActivityFinish(activity: StoreConnectionActivity): Boolean {
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2)
+        val mainLooper = Shadows.shadowOf(Looper.getMainLooper())
+        while (!activity.isFinishing && System.nanoTime() < deadline) {
+            mainLooper.idleFor(10, TimeUnit.MILLISECONDS)
+            Thread.yield()
+        }
+        mainLooper.idle()
+        return activity.isFinishing
+    }
+
+    @Test
+    fun invalidEpicOAuthConfigurationClosesActivityWithoutRegisteringState() {
+        val context = RuntimeEnvironment.getApplication()
+        val intent = StoreConnectionActivity.newIntent(context, GamePlatform.STEAM)
+        val controller = Robolectric.buildActivity(StoreConnectionActivity::class.java, intent).create()
+        val activity = controller.get()
+        var registrationAttempted = false
+
+        try {
+            val started = activity.startEpicAuthorization(
+                EpicOAuthConfiguration(
+                    backendUrl = "http://insecure.example.test/token",
+                    clientId = "xyza7891lhxMVYGCON7LgnKZZ8HQGD5H",
+                    redirectUri = "https://secure.example.test/callback"
+                )
+            ) {
+                registrationAttempted = true
+                true
+            }
+
+            assertFalse(started)
+            assertFalse(registrationAttempted)
+            assertTrue(activity.isFinishing)
+        } finally {
+            controller.destroy()
+        }
+    }
+
+    @Test
+    fun rejectedStateRegistrationNeverOpensEpicAuthorizationPage() {
+        val context = RuntimeEnvironment.getApplication()
+        val intent = StoreConnectionActivity.newIntent(context, GamePlatform.EPIC_GAMES)
+        val controller = Robolectric.buildActivity(StoreConnectionActivity::class.java, intent)
+        val activity = controller.get()
+        val registered = CountDownLatch(1)
+        activity.epicOAuthConfigurationOverride = EpicOAuthConfiguration(
+            backendUrl = "https://backend.example.test/token",
+            clientId = "xyza7891lhxMVYGCON7LgnKZZ8HQGD5H",
+            redirectUri = "https://backend.example.test/callback"
+        )
+        activity.epicStateRegistrar = {
+            registered.countDown()
+            false
+        }
+
+        try {
+            controller.create()
+            assertTrue(registered.await(2, TimeUnit.SECONDS))
+            assertTrue(awaitActivityFinish(activity))
+            val field = StoreConnectionActivity::class.java.getDeclaredField("webView")
+                .apply { isAccessible = true }
+            val webView = field.get(activity) as WebView
+            assertNull(Shadows.shadowOf(webView).lastLoadedUrl)
+        } finally {
+            controller.destroy()
+        }
+    }
+
+    @Test
+    fun callbackFromUnregisteredOriginNeverInvokesCodeExchange() {
+        val context = RuntimeEnvironment.getApplication()
+        val intent = StoreConnectionActivity.newIntent(context, GamePlatform.STEAM)
+        val controller = Robolectric.buildActivity(StoreConnectionActivity::class.java, intent).create()
+        val activity = controller.get()
+        var exchangeAttempted = false
+        val state = "a".repeat(64)
+        val redirect = "https://backend.example.test/callback"
+        activity.epicCodeExchanger = { _, _ ->
+            exchangeAttempted = true
+            error("Unregistered callback must never reach the backend")
+        }
+
+        try {
+            activity.handleEpicRedirectForTesting(
+                Uri.parse("https://attacker.example/callback?state=$state&code=forged"),
+                state,
+                registeredRedirect = redirect
+            )
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            assertFalse(exchangeAttempted)
+            assertFalse(activity.isFinishing)
+        } finally {
+            controller.destroy()
+        }
+    }
+
+    @Test
+    fun authenticatedAccountMismatchNeverPersistsSelectedEpicAccount() {
+        val context = RuntimeEnvironment.getApplication()
+        val selectedAccount = "0123456789abcdef0123456789abcdef"
+        val authenticatedAccount = "fedcba9876543210fedcba9876543210"
+        val intent = StoreConnectionActivity.newIntent(
+            context,
+            GamePlatform.STEAM
+        ).putExtra(StoreConnectionActivity.EXTRA_EXPECTED_EPIC_ID, selectedAccount)
+        val controller = Robolectric.buildActivity(StoreConnectionActivity::class.java, intent).create()
+        val activity = controller.get()
+        val exchanged = CountDownLatch(1)
+        var persisted = false
+        val state = "b".repeat(64)
+        val redirect = "https://backend.example.test/callback"
+        activity.epicCodeExchanger = { _, _ ->
+            exchanged.countDown()
+            EpicAccountIdentity(authenticatedAccount, "Different Player")
+        }
+        activity.epicAccountPersister = {
+            persisted = true
+        }
+
+        try {
+            activity.handleEpicRedirectForTesting(
+                Uri.parse("$redirect?state=$state&code=one-time-code"),
+                state,
+                registeredRedirect = redirect
+            )
+            assertTrue(exchanged.await(2, TimeUnit.SECONDS))
+            assertTrue(awaitActivityFinish(activity))
+            assertFalse(persisted)
+        } finally {
+            controller.destroy()
+        }
+    }
+
 }
