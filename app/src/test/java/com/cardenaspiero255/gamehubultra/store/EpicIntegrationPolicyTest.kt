@@ -11,7 +11,7 @@ class EpicIntegrationPolicyTest {
     private val state = "a".repeat(64)
     private val accountA = "0123456789abcdef0123456789abcdef"
     private val accountB = "fedcba9876543210fedcba9876543210"
-    private val redirect = "https://app.gamehub-ultra.example/oauth/epic/callback"
+    private val redirect = "https://upkmszocqiqslrxuxevx.supabase.co/functions/v1/epic-oauth-exchange"
     private val clientId = "xyza7891lhxMVYGCON7LgnKZZ8HQGD5H"
 
     private fun code(
@@ -75,7 +75,7 @@ class EpicIntegrationPolicyTest {
             "https://app.gamehub-ultra.example:444/oauth/epic/callback",
             "https://app.gamehub-ultra.example/oauth/epic/other",
             "https://user@app.gamehub-ultra.example/oauth/epic/callback",
-            "https://app.gamehub-ultra.example/oauth/epic/callback/"
+            "https://upkmszocqiqslrxuxevx.supabase.co/functions/v1/epic-oauth-exchange/"
         )
         urls.forEach {
             assertNull(code("$it?state=$state&code=token", state))
