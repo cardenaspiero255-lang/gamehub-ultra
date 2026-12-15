@@ -138,7 +138,9 @@ class StoreConnectionActivity : ComponentActivity() {
      */
     internal fun startEpicAuthorization(
         config: EpicOAuthConfiguration,
-        registerState: (String) -> Boolean = EpicStoreClient::registerState
+        registerState: (String) -> Boolean = { state ->
+            EpicOAuthBackendClient(BuildConfig.EPIC_AUTH_BACKEND_URL).registerState(state)
+        }
     ): Boolean {
         val request = runCatching {
             EpicAuthorizationRequestFactory.create(
