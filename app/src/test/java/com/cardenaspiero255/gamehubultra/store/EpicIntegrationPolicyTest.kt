@@ -111,7 +111,14 @@ class EpicIntegrationPolicyTest {
     }
 
 
-    @Test fun officialAuthorizeUrlUsesConfiguredClientRedirectAndState() {
+    @Test fun callbackParserFailsClosedForMissingQueryMalformedPairsAndInvalidUri() {
+        assertNull(code(redirect, state))
+        assertNull(code("$redirect?state", state))
+        assertNull(code("$redirect?state=$state&code=%GG", state))
+        assertNull(code("$redirect with spaces?state=$state&code=token", state))
+    }
+
+    @Test fun officialAuthorizeUrlUsesConfiguredClientRedirectAndState()() {
         val url = EpicIntegrationPolicy.authorizationUrl(clientId, redirect, state)
         assertContains(url, "https://www.epicgames.com/id/authorize?")
         assertContains(url, "client_id=$clientId")
