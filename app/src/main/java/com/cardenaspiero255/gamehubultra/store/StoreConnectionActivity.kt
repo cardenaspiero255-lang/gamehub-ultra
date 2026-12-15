@@ -69,6 +69,7 @@ class StoreConnectionActivity : ComponentActivity() {
     private var steamStartedAt = 0L
     private var steamInFlight = false
     private var epicState: String? = null
+    private var epicRegisteredRedirectUri: String = BuildConfig.EPIC_OAUTH_REDIRECT_URI
     internal var epicOAuthConfigurationOverride: EpicOAuthConfiguration? = null
     internal var epicStateRegistrar: (String) -> Boolean = EpicStoreClient::registerState
     internal var epicCodeExchanger: (String, String) -> EpicAccountIdentity = EpicStoreClient::exchangeCode
@@ -146,6 +147,7 @@ class StoreConnectionActivity : ComponentActivity() {
             return false
         }
         epicState = request.state
+        epicRegisteredRedirectUri = config.redirectUri
         progressBar.visibility = android.view.View.VISIBLE
         lifecycleScope.launch {
             runCatching {
@@ -172,8 +174,13 @@ class StoreConnectionActivity : ComponentActivity() {
         webView.webViewClient = StoreWebViewClient(GamePlatform.EPIC_GAMES)
     }
 
-    internal fun handleEpicRedirectForTesting(uri: Uri, state: String) {
+    internal fun handleEpicRedirectForTesting(
+        uri: Uri,
+        state: String,
+        registeredRedirect: String = BuildConfig.EPIC_OAUTH_REDIRECT_URI
+    ) {
         epicState = state
+        epicRegisteredRedirectUri = registeredRedirect
         handleEpicRedirect(uri)
     }
 
@@ -186,7 +193,7 @@ class StoreConnectionActivity : ComponentActivity() {
         ): Boolean {
             if (platform == GamePlatform.EPIC_GAMES &&
                 EpicIntegrationPolicy.matchesRegisteredRedirect(
-                    request.url.toString(), BuildConfig.EPIC_OAUTH_REDIRECT_URI
+                    request.url.toString(), epicRegisteredRedirectUri
                 )
             ) {
                 handleEpicRedirect(request.url)
@@ -270,7 +277,7 @@ class StoreConnectionActivity : ComponentActivity() {
         if (finished) return
         // OAuth only: reject cross-origin, mismatched state and body-scraped codes.
         val code = EpicIntegrationPolicy.authorizationCode(
-            uri.toString(), epicState, BuildConfig.EPIC_OAUTH_REDIRECT_URI
+            uri.toString(), epicState, epicRegisteredRedirectUri
         )
             ?: return
         authenticateEpic(code)
