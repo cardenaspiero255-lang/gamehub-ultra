@@ -102,4 +102,74 @@ class StoreConnectionActivityEpicLoginTest {
             controller.destroy()
         }
     }
+
+    @Test
+    fun epicPlatformStartupRegistersStateBeforeOpeningAuthorizationPage() {
+        val context = RuntimeEnvironment.getApplication()
+        val intent = StoreConnectionActivity.newIntent(context, GamePlatform.EPIC_GAMES)
+        val controller = Robolectric.buildActivity(StoreConnectionActivity::class.java, intent)
+        val activity = controller.get()
+        val config = EpicOAuthConfiguration(
+            backendUrl = "https://upkmszocqiqslrxuxevx.supabase.co/functions/v1/epic-oauth-exchange",
+            clientId = "xyza7891lhxMVYGCON7LgnKZZ8HQGD5H",
+            redirectUri = "https://upkmszocqiqslrxuxevx.supabase.co/functions/v1/epic-oauth-exchange"
+        )
+        val registeredState = AtomicReference<String?>()
+        val registered = CountDownLatch(1)
+        activity.epicOAuthConfigurationOverride = config
+        activity.epicStateRegistrar = { state ->
+            registeredState.set(state)
+            registered.countDown()
+            true
+        }
+
+        try {
+            controller.create()
+            assertTrue(registered.await(2, TimeUnit.SECONDS))
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            val field = StoreConnectionActivity::class.java.getDeclaredField("webView")
+                .apply { isAccessible = true }
+            val webView = field.get(activity) as WebView
+            val loaded = Uri.parse(checkNotNull(Shadows.shadowOf(webView).lastLoadedUrl))
+            assertEquals("www.epicgames.com", loaded.host)
+            assertEquals(registeredState.get(), loaded.getQueryParameter("state"))
+        } finally {
+            controller.destroy()
+        }
+    }
+
+    @Test
+    fun verifiedEpicCallbackPersistsOnlyTheAuthenticatedPublicIdentity() {
+        val context = RuntimeEnvironment.getApplication()
+        val intent = StoreConnectionActivity.newIntent(context, GamePlatform.STEAM)
+        val controller = Robolectric.buildActivity(StoreConnectionActivity::class.java, intent).create()
+        val activity = controller.get()
+        val accountId = "0123456789abcdef0123456789abcdef"
+        val identity = EpicAccountIdentity(accountId, "Verified Epic Player")
+        val persisted = AtomicReference<EpicAccountIdentity?>()
+        val completed = CountDownLatch(1)
+        val state = "a".repeat(64)
+        val redirect = "https://upkmszocqiqslrxuxevx.supabase.co/functions/v1/epic-oauth-exchange"
+        activity.epicCodeExchanger = { code, suppliedState ->
+            assertEquals("opaque-auth-code", code)
+            assertEquals(state, suppliedState)
+            identity
+        }
+        activity.epicAccountPersister = { verified ->
+            persisted.set(verified)
+            completed.countDown()
+        }
+
+        try {
+            activity.handleEpicRedirectForTesting(
+                Uri.parse("$redirect?state=$state&code=opaque-auth-code"),
+                state
+            )
+            assertTrue(completed.await(2, TimeUnit.SECONDS))
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(identity, persisted.get())
+        } finally {
+            controller.destroy()
+        }
+    }
 }
