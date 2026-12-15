@@ -10,9 +10,14 @@ import org.gradle.testing.jacoco.plugins.JacocoTaskExtension
 import org.gradle.testing.jacoco.tasks.JacocoReport
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
+// Supabase Edge Function endpoint doubles as the native WebView OAuth callback.
+const val defaultEpicOAuthRedirectUri =
+    "https://upkmszocqiqslrxuxevx.supabase.co/functions/v1/epic-oauth-exchange"
+
 val epicAuthBackendUrl = providers.environmentVariable("EPIC_AUTH_BACKEND_URL")
     .orElse(providers.gradleProperty("EPIC_AUTH_BACKEND_URL"))
-    .orElse("")
+    .map { it.ifBlank { defaultEpicOAuthRedirectUri } }
+    .orElse(defaultEpicOAuthRedirectUri)
     .get()
 
 // Non-secret values registered in the Epic Developer Portal; never ship a client secret.
@@ -20,11 +25,7 @@ val epicOAuthClientId = providers.environmentVariable("EPIC_OAUTH_CLIENT_ID")
     .orElse(providers.gradleProperty("EPIC_OAUTH_CLIENT_ID"))
     .orElse("")
     .get()
-// This HTTPS callback is intercepted by the Epic WebView before navigation.
-// Keep the same literal registered in Epic and stored as EPIC_REDIRECT_URI in Supabase.
-const val defaultEpicOAuthRedirectUri =
-    "https://upkmszocqiqslrxuxevx.supabase.co/functions/v1/epic-oauth-exchange"
-
+// The same literal is registered in Epic and stored as EPIC_REDIRECT_URI in Supabase.
 val epicOAuthRedirectUri = providers.environmentVariable("EPIC_OAUTH_REDIRECT_URI")
     .orElse(providers.gradleProperty("EPIC_OAUTH_REDIRECT_URI"))
     .map { it.ifBlank { defaultEpicOAuthRedirectUri } }
