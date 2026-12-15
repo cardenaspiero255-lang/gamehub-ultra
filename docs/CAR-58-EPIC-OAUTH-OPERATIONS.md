@@ -59,7 +59,7 @@ Set these repository **variables** (not secrets), using the same values configur
 
 The existing `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` build secrets are used to identify the Supabase project request. The Edge Function secrets must be configured separately in Supabase; GitHub Actions must not receive the Epic client secret.
 
-Without these owner-controlled values, the connector fails closed. No fake client ID, launcher credential, private redirect, or embedded Epic secret is used.
+The Android build now defaults `EPIC_AUTH_BACKEND_URL` and `EPIC_OAUTH_REDIRECT_URI` to the exact Supabase endpoint shown above; setting the matching GitHub variables explicitly is still recommended so CI configuration is auditable. `EPIC_OAUTH_CLIENT_ID` remains owner-provided and is required for login. Without a real Epic client ID and the server-side Epic secrets, the connector fails closed. No fake client ID, launcher credential, private redirect, or embedded Epic secret is used.
 
 ## Explicit library-access boundary
 
