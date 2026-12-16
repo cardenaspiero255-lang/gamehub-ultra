@@ -516,9 +516,9 @@ test('CAR-58 changed workflows have complete structural evidence in candidate ch
   sources[file]=fs.readFileSync(local,'utf8');
  }
  const autoReview=fs.readFileSync(path.resolve(__dirname,'..','workflows','ultra-sentinel-auto-review.yml'),'utf8');
- assert.match(autoReview,/^  pull_request:\\s*$/m);
- assert.match(autoReview,/ref:\\s*\\$\\{\\{\\s*github\\.event\\.repository\\.default_branch\\s*\\}\\}/);
- assert.doesNotMatch(autoReview,/contents:\\s*write|pull-requests:\\s*write|actions:\\s*write/);
+ assert.match(autoReview,/^  pull_request:\s*$/m);
+ assert.match(autoReview,/ref:\s*\$\{\{\s*github\.event\.repository\.default_branch\s*\}\}/);
+ assert.doesNotMatch(autoReview,/contents:\s*write|pull-requests:\s*write|actions:\s*write/);
  const result=reviewWorkflowSources({expected,sources,trustedRepository:'cardenaspiero255-lang/gamehub-ultra'});
  assert.equal(result.status,'NO_RISK_PATTERN',JSON.stringify(result));
  assert.equal(result.coverage.partial,false,JSON.stringify(result));
