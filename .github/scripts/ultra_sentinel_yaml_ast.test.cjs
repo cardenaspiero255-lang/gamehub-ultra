@@ -399,6 +399,7 @@ test('trusted aggregate preserves all attested workflow results while flagging a
 
 
 test('CAR-58 workflows are structurally complete under the trusted read-only YAML review',()=>{
+ const fs=require('node:fs'),path=require('node:path');
  const {reviewWorkflowSources}=require('./ultra_sentinel_yaml_ast.cjs');
  const expected=[
   '.github/workflows/android.yml',
