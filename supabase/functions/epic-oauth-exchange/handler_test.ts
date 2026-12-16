@@ -444,3 +444,37 @@ Deno.test(
     );
   },
 );
+
+
+Deno.test(
+  "Epic OAuth rate-limits begin requests before creating state rows",
+  async () => {
+    const calls: string[] = [];
+    const handler = createEpicOAuthHandler({
+      env: configuredEnv,
+      fetcher: (input, init = {}) => {
+        const url = String(input);
+        calls.push(url);
+        if (url.endsWith("/rpc/consume_epic_oauth_begin_quota")) {
+          return Promise.resolve(response(false));
+        }
+        return Promise.resolve(response({}, 201));
+      },
+    });
+
+    const result = await handler(
+      request({ action: "begin", state: validState }),
+    );
+    const payload = await result.json();
+    assert(result.status === 429, "rate-limited state registration must return 429");
+    assert(
+      payload.error === "OAUTH_RATE_LIMITED",
+      "rate-limited registration must return a stable error code",
+    );
+    assert(
+      calls.length === 1 &&
+        calls[0].endsWith("/rpc/consume_epic_oauth_begin_quota"),
+      "rate limit must be checked before cleanup or state insertion",
+    );
+  },
+);
