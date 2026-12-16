@@ -26,13 +26,14 @@ const EXTRA_CASES_PER_SHARD=28500;
 const MINIMUM=500000;
 // Reviewed expected registration totals; any new baseline test requires an intentional update.
 // A PR must never attest fewer real baseline tests just because 500k matrix cases pass.
-// Baseline b1 counts all registered tests, including 12 prior round-six regressions
+// Baseline b1 counts every registered test, including 12 prior round-six regressions
 // and 11 genuine post-CI state transition regressions added by PR #217.
-// CI on PR #251 (run #40432526993, shard b1) proved 11,821 registrations:
-// the 11,813 prior tests plus 8 PR247 authorization and 6 owner-consent tests.
+// CI on PR #251 (run #40432526993, shard b1) proved the earlier 11,828 registrations.
+// PR #276 adds one CAR-58 structural workflow-review regression in
+// ultra_sentinel_selfreview.test.cjs; shard b1 now proves 11,829 registrations.
 // Do not lower the count or replace exact accounting with a minimum-only gate.
 const BASELINE_B0_TESTS=10242;
-const BASELINE_B1_TESTS=11828;
+const BASELINE_B1_TESTS=11829;
 const BASELINE_TEST_COUNTS=Object.freeze({b0:BASELINE_B0_TESTS,b1:BASELINE_B1_TESTS});
 
 function testFiles(root=ROOT){
