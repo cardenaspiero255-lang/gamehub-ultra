@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
+import subprocess
 import sys
 import unittest
+from unittest.mock import patch
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -786,7 +788,7 @@ if __name__ == "__main__":
 
 class CoverageRunnerRevisionTests(unittest.TestCase):
     def test_explicit_patch_revisions_are_preserved(self):
-        with unittest.mock.patch("run_local_patch_coverage.subprocess.run") as run:
+        with patch("run_local_patch_coverage.subprocess.run") as run:
             base, head = runner.resolve_revisions({
                 "PATCH_BASE_SHA": "a" * 40,
                 "PATCH_HEAD_SHA": "b" * 40,
@@ -802,7 +804,7 @@ class CoverageRunnerRevisionTests(unittest.TestCase):
             stdout="c" * 40 + "\n",
             stderr="",
         )
-        with unittest.mock.patch(
+        with patch(
             "run_local_patch_coverage.subprocess.run",
             return_value=completed,
         ) as run:
