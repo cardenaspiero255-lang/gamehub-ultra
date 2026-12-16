@@ -43,5 +43,5 @@ body:
     attributes:
       label: "Reglas de seguridad"
       options:
-        - label: "PR draft, TDD, revisión de familias/variantes, sin autofusión ni bypass de CI"
+        - label: "PR draft, TDD, revisión de familias/variantes, sin bypass de CI; la autofusión solo aplica con todos los gates verdes y fuera de archivos privilegiados"
           required: true

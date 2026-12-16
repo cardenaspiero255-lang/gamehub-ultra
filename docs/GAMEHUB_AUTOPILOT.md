@@ -1,25 +1,29 @@
-# GameHub Ultra — PR/CAR autopilot: estado de seguridad
+# GameHub Ultra — PR/CAR autopilot: política de autofusión y salvaguardas
 
 ## Estado actual
 
-**La autofusión Mergify está deshabilitada deliberadamente** (`pull_request_rules: []`). La configuración original del PR #195 tenía tres problemas confirmados por Codex: no autenticaba la procedencia de cada CAR y sesión Copilot contra el HEAD, podía fusionar mientras checks aplicables seguían pendientes y omitía la aprobación humana requerida para PR draft/workflows de Copilot. No se deben describir esos riesgos como resueltos por tener cuatro checks verdes.
+Por decisión del propietario único (16-dic-2026), la autofusión mediante Mergify está **habilitada de forma acotada** en `.mergify.yml` con una única regla fail-closed. Ya **no** se exige una confirmación manual del propietario para fusionar PRs que cumplan todas las condiciones; tampoco existe autorización por etiquetas persistentes, identidad del autor o antigüedad del PR.
 
-Las pruebas `tests/automerge_policy.test.cjs` bloquean de manera fail-closed las vías conocidas de activación de autofusión: `pull_request_rules[].actions.merge`, `actions.queue`, `merge_protections_settings.auto_merge_conditions`, variantes heredadas `auto_merge`, `queue_rules[].autoqueue` y `extends` (que puede importar reglas de otro repositorio). Se comprueba la **presencia** de cada clave, incluso con YAML `null` o `false`, y se prueban configuraciones adversariales: las pruebas no dependen solo de que la configuración actual esté vacía. Esto es una barrera de regresión; **no** es una autorización para reactivar la autofusión.
+La habilitación **no** desactiva ni rebaja ningún gate. La protección de rama de `main` y sus cuatro checks requeridos siguen siendo la autoridad final, y la regla solo puede fusionar (squash) cuando **todas** estas condiciones son verdaderas en el SHA actual:
 
-Por decisión del propietario, **Codex no se utiliza en las nuevas revisiones de este proyecto hasta nueva orden**. Esta instrucción del repositorio no revoca por sí sola la GitHub App ni su configuración de revisiones en ChatGPT; esa desconexión debe efectuarse en los paneles de administración correspondientes. No desactivar ni suplantar otros revisores para simular auditorías independientes.
+- `base = main`, PR no draft, sin conflictos y sin fork (`-from-fork`).
+- `#review-threads-unresolved = 0` y `#changes-requested-reviews-by = 0`.
+- `#check-failure = 0`, `#check-pending = 0`, `#check-stale = 0`, `#check-cancelled = 0`, `#check-timed-out = 0`.
+- Los cuatro checks requeridos en estado `success`: `build`, `coverage`, `Ultra Sentinel Core — own reviewer` y `read-only-review`, cualificados como `@github-actions/<nombre>`.
+- Solo archivos ordinarios de código y tests Android. Quedan excluidos por regex, entre otros: `.github/`, `.githooks/`, `.mergify.yml`, `supabase/`, `control-center/`, `scripts/`, `tools/`, Gradle (`gradle*`, `build.gradle*`, `settings.gradle*`), `baseline-profile/`, `package.json`/`package-lock.json`, `AndroidManifest.xml`, `app/src/main/res/xml/`, `docs/SECURITY.md` y `README.md`. Un cambio mixto con cualquier archivo excluido nunca se fusiona automáticamente.
 
-Mergify instalado **no significa** que exista una política segura de autofusión. Los PR se revisan y fusionan explícitamente por el propietario una vez verificado el HEAD, la CI completa, las revisiones y las protecciones de `main`. Ningún label persistente autoriza un merge.
+Las pruebas adversariales de `tests/automerge_policy.test.cjs` (workflow `Mergify Policy Regression`) validan la regla real y rechazan configuraciones inseguras: `extends`, `merge_protections_settings`/`merge_protection_settings` con auto-merge, `actions.queue`, `queue_rules[].autoqueue`, `merge` nulo/vacío o con método distinto de `squash`, condiciones faltantes, etiquetas de aprobación persistentes, condiciones de identidad de autor, ausencia de exclusiones de archivos privilegiados y cambios mixtos. No se debe editar la política sin actualizar estas pruebas y la documentación.
 
-## Condiciones antes de reactivar cualquier autofusión
+## Límites reales y bloqueo externo vigente
 
-1. Demostrar mediante un verificador independiente, con credenciales limitadas, que el PR fue generado para el issue CAR autorizado por la sesión Copilot delegada y que la autorización corresponde al **SHA actual**; identidad del bot, título, rama y etiquetas no son prueba suficiente.
-2. Enumerar y esperar **todos** los checks y workflows aplicables a los archivos modificados, incluyendo los que aún están `queued`, `pending` o `in_progress`; bloquear si falta evidencia, hay conflictos, hilos abiertos o revisiones P1/P2 sin corregir.
-3. Respetar el paso humano de GitHub para sacar de draft y aprobar ejecución de workflows de Copilot. No afirmar que esta etapa está completamente desatendida.
-4. Excluir archivos privilegiados (`.github/`, `.mergify.yml`, `supabase/`, Gradle, manifest, configuración de seguridad, scripts de despliegue) y PR del propietario. Mantener las protecciones de `main` sin bypass.
-5. Crear pruebas negativas para falsificación de procedencia, nuevos commits tras aprobación, checks pendientes/faltantes, archivos mixtos, PR draft y ejecución sin aprobación humana. Exigir CI verde y revisión independiente del HEAD antes de habilitar una nueva regla.
+1. **Procedencia:** la regla no pretende autenticar criptográficamente que un PR provenga de una sesión Copilot concreta; esa afirmación queda retirada y no se usa como sustituto de verificación. La salvaguarda efectiva es el alcance estricto de archivos, los checks obligatorios verdes y la protección de rama.
+2. **Archivos privilegiados:** los PRs que tocan workflows, scripts Sentinel, configuración de Supabase, Gradle, manifest, seguridad o documentación raíz no se autofusionan. Requieren revisión y fusión explícita del propietario, sin bypass de `main`.
+3. **Bloqueo de GitHub Actions (requiere acción del propietario):** desde el 2-dic-2026 GitHub bloquea `pull_request_target` por defecto en repositorios públicos afectados. Los workflows Sentinel que usan ese evento (`ultra-sentinel-auto-review.yml` y otros) terminan en `startup_failure`, por lo que el check requerido `Ultra Sentinel Core — own reviewer` no llega a ejecutarse. El PAT fine-grained disponible no tiene permisos de `Administration`/`Actions` para cambiar la política. El propietario debe permitir explícitamente `pull_request_target` para los workflows Sentinel en `Settings → Actions → Policies` (o aportar un PAT con `Administration: write` y `Actions: write`). Hasta entonces la autofusión permanece inoperante por falta de ese check, aunque la regla esté correctamente configurada.
+4. **Revisión independiente:** `read-only-review` se ejecuta con eventos `pull_request_review` además de `pull_request_target`; un PR que modifica workflows con YAML opaco puede quedar `INCOMPLETE` y fallar cerrado por diseño. No se debe forzar su verde ni saltar el gate.
+5. **Codex** sigue excluido de las revisiones del proyecto hasta nueva orden del propietario. No desactivar ni suplantar otros revisores.
 
-## Secuencia acordada
+## Aceptación de CAR y certificación física
 
-PR #195 (configuración segura sin autofusión) → PR #196 (webhook CAR, tras correcciones y pruebas) → despliegue controlado Supabase → verificación Copilot/Mergify → prueba integral Family Hunter PR #194, **con fusión manual para cambios privilegiados** → CAR restantes. Hasta probar el flujo de extremo a extremo, no declarar que los CAR avanzan autónomamente.
-
-El webhook de Supabase no está desplegado ni tiene credenciales verificadas. Los plugins de ChatGPT tampoco ejecutan trabajos continuos por sí mismos.
+- Cada CAR debe mantener TDD, pruebas unitarias/de integración, Android Build, cobertura de parche ≥90 % (objetivo ≥95 %), lint, calidad y revisiones protegidas en el SHA exacto. No se inventan métricas ni capacidades.
+- Por autorización expresa del propietario (issue #250), los CAR-51 a CAR-69 técnicamente aprobados pueden fusionarse como `INTEGRADO_PENDIENTE_CERTIFICACION_FISICA`. La certificación física única se realizará tras CAR-69; ningún merge automático equivale a certificación física.
+- Si un gate falta, está pendiente, en cola, omitido o falla, o si hay conflictos, hilos abiertos, cambios solicitados o archivos privilegiados, no hay fusión automática. Nunca usar etiquetas, `extends`, colas automáticas ni cambios de protección para eludir esta política.

@@ -1,7 +1,45 @@
-# GameHub Ultra — fail-closed PR policy.
-# Automatic merges are intentionally disabled pending:
-# (1) cryptographically or API-verifiable CAR assignment/session provenance tied to HEAD SHA;
-# (2) every applicable required and pending GitHub check reaching success;
-# (3) mandatory human Copilot draft/workflow approval handoff.
-# GitHub branch protection remains authoritative. PRs require explicit verified manual merge.
-pull_request_rules: []
+# GameHub Ultra — política de autofusión con salvaguardas reforzadas.
+# Mergify solo fusiona PRs no privilegiados cuando TODOS los gates aplicables
+# al SHA actual están verdes. La protección de rama de main sigue siendo la
+# autoridad final; este archivo no la sustituye ni permite bypasses.
+# Cualquier cambio aquí debe ir acompañado de pruebas adversariales en
+# tests/automerge_policy.test.cjs (regresión en CI: Mergify Policy Regression).
+pull_request_rules:
+  - name: Auto-merge verified non-privileged PRs after every quality gate passes
+    conditions:
+      - "base = main"
+      - "-draft"
+      - "-conflict"
+      - "-from-fork"
+      - "#review-threads-unresolved = 0"
+      - "#changes-requested-reviews-by = 0"
+      - "#check-failure = 0"
+      - "#check-pending = 0"
+      - "#check-stale = 0"
+      - "#check-cancelled = 0"
+      - "#check-timed-out = 0"
+      - "check-success = @github-actions/build"
+      - "check-success = @github-actions/coverage"
+      - "check-success = @github-actions/Ultra Sentinel Core — own reviewer"
+      - "check-success = @github-actions/read-only-review"
+      # Rutas privilegiadas o sensibles: nunca se fusionan automáticamente.
+      - "-files ~= ^\\.github/"
+      - "-files ~= ^\\.githooks/"
+      - "-files ~= ^\\.mergify\\.yml$"
+      - "-files ~= ^supabase/"
+      - "-files ~= ^control-center/"
+      - "-files ~= ^scripts/"
+      - "-files ~= ^tools/"
+      - "-files ~= ^gradle"
+      - "-files ~= ^gradlew(?:\\.bat)?$"
+      - "-files ~= ^(?:app/)?build\\.gradle(?:\\.kts)?$"
+      - "-files ~= ^settings\\.gradle(?:\\.kts)?$"
+      - "-files ~= ^baseline-profile/"
+      - "-files ~= ^package(?:-lock)?\\.json$"
+      - "-files ~= ^app/src/main/AndroidManifest\\.xml$"
+      - "-files ~= ^app/src/main/res/xml/"
+      - "-files ~= ^docs/SECURITY\\.md$"
+      - "-files ~= ^README\\.md$"
+    actions:
+      merge:
+        method: squash
