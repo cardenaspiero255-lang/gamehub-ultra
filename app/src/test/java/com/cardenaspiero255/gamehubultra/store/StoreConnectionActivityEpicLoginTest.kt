@@ -150,11 +150,10 @@ class StoreConnectionActivityEpicLoginTest {
         try {
             controller.create()
             assertTrue(registered.await(2, TimeUnit.SECONDS))
-            Shadows.shadowOf(Looper.getMainLooper()).idle()
             val field = StoreConnectionActivity::class.java.getDeclaredField("webView")
                 .apply { isAccessible = true }
             val webView = field.get(activity) as WebView
-            val loaded = Uri.parse(checkNotNull(Shadows.shadowOf(webView).lastLoadedUrl))
+            val loaded = Uri.parse(checkNotNull(awaitWebViewUrl(webView)))
             assertEquals("www.epicgames.com", loaded.host)
             assertEquals(registeredState.get(), loaded.getQueryParameter("state"))
         } finally {
