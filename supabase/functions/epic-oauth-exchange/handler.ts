@@ -125,6 +125,49 @@ async function hashState(state: string): Promise<string> {
     .join("");
 }
 
+/**
+ * Use only Cloudflare's ingress-authenticated client address. X-Forwarded-For
+ * is deliberately ignored because callers can supply untrusted values there.
+ * Missing or malformed ingress identity shares one fail-closed quota bucket.
+ */
+function trustedClientIp(request: Request): string {
+  const candidate = request.headers.get("cf-connecting-ip")?.trim()
+    .toLowerCase() ?? "";
+  if (candidate.length === 0 || candidate.length > 64) return "unknown";
+
+  const ipv4 = candidate.split(".");
+  if (
+    ipv4.length === 4 &&
+    ipv4.every((part) =>
+      /^(0|[1-9][0-9]{0,2})$/.test(part) &&
+      Number(part) <= 255
+    )
+  ) {
+    return ipv4.join(".");
+  }
+
+  if (/^[0-9a-f:]+$/.test(candidate) && candidate.includes(":")) {
+    try {
+      const hostname = new URL("http://[" + candidate + "]/").hostname;
+      return hostname.slice(1, -1).toLowerCase();
+    } catch {
+      return "unknown";
+    }
+  }
+
+  return "unknown";
+}
+
+async function hashClientIp(request: Request): Promise<string> {
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode("epic-oauth-begin:" + trustedClientIp(request)),
+  );
+  return Array.from(new Uint8Array(digest))
+    .map((byte) => byte.toString(16).padStart(2, "0"))
+    .join("");
+}
+
 function supabaseHeaders(serviceRoleKey: string): HeadersInit {
   return {
     apikey: serviceRoleKey,
@@ -210,6 +253,23 @@ export function createEpicOAuthHandler(
 
     if (action === "begin") {
       try {
+        // Enforce a server-side per-client quota before any state-table write.
+        const quotaResponse = await dependencies.fetcher(
+          supabaseUrl + "/rest/v1/rpc/consume_epic_oauth_begin_quota",
+          {
+            method: "POST",
+            headers,
+            body: JSON.stringify({ p_client_key: await hashClientIp(request) }),
+          },
+        );
+        if (!quotaResponse.ok) {
+          return json({ error: "OAUTH_RATE_LIMIT_UNAVAILABLE" }, 503);
+        }
+        const quotaAllowed = await quotaResponse.json();
+        if (quotaAllowed !== true) {
+          return json({ error: "OAUTH_RATE_LIMITED" }, 429);
+        }
+
         // Remove expired state records opportunistically before registering a new flow.
         await dependencies.fetcher(
           stateEndpoint +
