@@ -14,6 +14,9 @@ COVERAGE_POST = ROOT / ".github/workflows/coverage-post-processing.yml"
 SHADOW_METRICS = ROOT / ".github/workflows/ci-metrics-shadow.yml"
 CHECKER = ROOT / ".github/scripts/check-ci-safety-contract.py"
 CONTRACT = ROOT / ".github/scripts/test-ci-safety-contract.sh"
+DEVICE_BUILD_SCRIPT = ROOT / ".github/scripts/run_device_validation_build.py"
+DEVICE_VALIDATE_SCRIPT = ROOT / ".github/scripts/validate_device_validation_shard.sh"
+RELEASE_GUARD_SCRIPT = ROOT / ".github/scripts/verify_release_research_configuration.py"
 SETTINGS = ROOT / "settings.gradle.kts"
 APP_GRADLE = ROOT / "app/build.gradle.kts"
 
@@ -380,6 +383,7 @@ def reject_mutation(
     smoke_replace: tuple[str, str] | None = None,
     coverage_replace: tuple[str, str] | None = None,
     post_replace: tuple[str, str] | None = None,
+    script_replace: dict[str, tuple[str, str]] | None = None,
 ) -> None:
     with tempfile.TemporaryDirectory(prefix="gamehub-ci-contract-") as raw:
         temp = Path(raw)
@@ -448,6 +452,15 @@ def reject_mutation(
             CONTRACT,
             temp / ".github/scripts/test-ci-safety-contract.sh",
         )
+        for source in (DEVICE_BUILD_SCRIPT, DEVICE_VALIDATE_SCRIPT, RELEASE_GUARD_SCRIPT):
+            shutil.copy2(source, temp / ".github/scripts" / source.name)
+        for relative, replacement in (script_replace or {}).items():
+            target = temp / relative
+            content = target.read_text(encoding="utf-8")
+            old, new = replacement
+            if old not in content:
+                raise SystemExit(f"Fixture drift for {label}: script needle missing: {relative}")
+            target.write_text(content.replace(old, new, 1), encoding="utf-8")
 
         result = run_contract(temp)
         if result.returncode == 0:
