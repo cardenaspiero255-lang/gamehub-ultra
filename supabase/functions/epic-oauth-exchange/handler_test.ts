@@ -495,8 +495,16 @@ Deno.test(
       "rate limit must run before cleanup or state insertion",
     );
 
-    const digest = await crypto.subtle.digest(
-      "SHA-256",
+    const hmacKey = await crypto.subtle.importKey(
+      "raw",
+      new TextEncoder().encode(serviceRoleKey),
+      { name: "HMAC", hash: "SHA-256" },
+      false,
+      ["sign"],
+    );
+    const digest = await crypto.subtle.sign(
+      "HMAC",
+      hmacKey,
       new TextEncoder().encode("epic-oauth-begin:" + clientIp.toLowerCase()),
     );
     const expectedClientKey = Array.from(new Uint8Array(digest))
