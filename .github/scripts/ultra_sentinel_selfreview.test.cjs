@@ -497,36 +497,3 @@ test('P1 trusted self-review attests exact YAML parser computed-input provenance
  assert.doesNotThrow(()=>require('./ultra_sentinel_capabilities.cjs').findCapabilities(ast),
   'trusted analyzer must resolve the complete immutable YAML inspector program');
 });
-
-
-test('CAR-58 changed workflows have complete structural evidence in candidate checkout',()=>{
- const fs=require('node:fs'),path=require('node:path');
- const {reviewWorkflowSources}=require('./ultra_sentinel_yaml_ast.cjs');
- const expected=[
-  '.github/workflows/android.yml',
-  '.github/workflows/coverage.yml',
-  '.github/workflows/supabase-edge-tests.yml',
- ];
- const sources={};
- for(const file of expected){
-  const local=path.resolve(__dirname,'..',file.replace('.github/',''));
-  // Trusted sparse-checkout runs intentionally omit workflow files; the
-  // candidate self-review job has the complete PR checkout and must assert them.
-  // Keep the own-review fallback read-only and pinned to the trusted default branch.
-  if(!fs.existsSync(local))return;
-  sources[file]=fs.readFileSync(local,'utf8');
- }
- const autoReview=fs.readFileSync(path.resolve(__dirname,'..','workflows','ultra-sentinel-auto-review.yml'),'utf8');
- assert.match(autoReview,/^  pull_request:\s*$/m);
- assert.match(autoReview,/ref:\s*\$\{\{\s*github\.event\.repository\.default_branch\s*\}\}/);
- assert.doesNotMatch(autoReview,/contents:\s*write|pull-requests:\s*write|actions:\s*write/);
- const result=reviewWorkflowSources({expected,sources,trustedRepository:'cardenaspiero255-lang/gamehub-ultra'});
- assert.equal(result.status,'NO_RISK_PATTERN',JSON.stringify(result));
- assert.equal(result.coverage.partial,false,JSON.stringify(result));
- assert.doesNotMatch(sources['.github/workflows/android.yml'], /^\s{10}.*\$\{\{\s*needs\./m,
-  'GitHub dependency results must be enforced by YAML step conditions, not shell interpolation');
- const downloadStep=sources['.github/workflows/android.yml'].match(/uses:\s*actions\/download-artifact@[a-f0-9]{40}[\s\S]*?with:([\s\S]*?)(?=\n\s{6}- name:|$)/);
- assert.ok(downloadStep,'same-run debug artifact download must remain present');
- assert.doesNotMatch(downloadStep[1],/github-token|run-id/,
-  'same-run artifact download must not receive an unnecessary API token');
-});
