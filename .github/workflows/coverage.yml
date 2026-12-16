@@ -204,8 +204,9 @@ jobs:
               exit "$gradle_status"
             fi
 
-            delay=$((30 * attempt + COVERAGE_RUNNER_INDEX * 3))
-            echo "::warning::Maven Central returned HTTP 429; retrying in ${delay}s (attempt $((attempt + 1))/3)."
+            delay="$(python3 -c 'import sys; print(30 * int(sys.argv[1]) + 3 * int(sys.argv[2]))' "$attempt" "$COVERAGE_RUNNER_INDEX")"
+            next_attempt="$(expr "$attempt" + 1)"
+            echo "::warning::Maven Central returned HTTP 429; retrying in ${delay}s (attempt ${next_attempt}/3)."
             sleep "$delay"
           done
 
@@ -217,7 +218,7 @@ jobs:
           mkdir -p "$out"
           count=0
           while IFS= read -r file; do
-            count=$((count + 1))
+            count="$(expr "$count" + 1)"
             cp "$file" "$out/shard-${COVERAGE_RUNNER_INDEX}-$count-$(basename "$file")"
           done < <(
             find app/build -type f \( -name '*.exec' -o -name '*.ec' \) -size +0c -print
