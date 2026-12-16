@@ -528,65 +528,82 @@ def main() -> None:
     )
     reject_mutation(
         "release update validation removed",
-        android_replace=(
-            '              adb install -r "$APK"\n',
-            "",
-        ),
+        script_replace={
+            ".github/scripts/validate_device_validation_shard.sh": (
+                'adb install -r "$APK"',
+                'echo "skip release update validation"',
+            ),
+        },
     )
     reject_mutation(
         "UI instrumentation removed",
-        android_replace=(
-            "              gradle :app:connectedDebugAndroidTest \\\n",
-            "              echo connectedDebugAndroidTest \\\n",
-        ),
+        script_replace={
+            ".github/scripts/validate_device_validation_shard.sh": (
+                ":app:connectedDebugAndroidTest",
+                ":app:fakeConnectedDebugAndroidTest",
+            ),
+        },
     )
     reject_mutation(
         "baseline rule disabled",
-        android_replace=(
-            '                  RULE="BaselineProfile"\n',
-            '                  RULE="DisabledBaseline"\n',
-        ),
+        script_replace={
+            ".github/scripts/validate_device_validation_shard.sh": (
+                'RULE="BaselineProfile"',
+                'RULE="DisabledBaseline"',
+            ),
+        },
     )
     reject_mutation(
         "macrobenchmark rule disabled",
-        android_replace=(
-            '                  RULE="Macrobenchmark"\n',
-            '                  RULE="DisabledMacro"\n',
-        ),
+        script_replace={
+            ".github/scripts/validate_device_validation_shard.sh": (
+                'RULE="Macrobenchmark"',
+                'RULE="DisabledMacro"',
+            ),
+        },
     )
     reject_mutation(
         "packed startup macro removed",
-        android_replace=(
-            "              LOGICAL_SHARDS=(\"$VALIDATION_SHARD\")\n",
-            "              LOGICAL_SHARDS=()\n",
-        ),
+        script_replace={
+            ".github/scripts/validate_device_validation_shard.sh": (
+                'LOGICAL_SHARDS=("$VALIDATION_SHARD")',
+                "LOGICAL_SHARDS=()",
+            ),
+        },
     )
     reject_mutation(
         "packed settings macro removed",
-        android_replace=(
-            "                    macro-settings) EXPECTED_METHOD=\"navigationToSettings\" ;;",
-            "                    macro-settings) EXPECTED_METHOD=\"navigationToLibrary\" ;;",
-        ),
+        script_replace={
+            ".github/scripts/validate_device_validation_shard.sh": (
+                'macro-settings) EXPECTED_METHOD="navigationToSettings"',
+                'macro-settings) EXPECTED_METHOD="navigationToLibrary"',
+            ),
+        },
     )
     reject_mutation(
         "benchmark skipped-test failure removed",
-        android_replace=(
-            '              raise SystemExit(f"Required performance tests were skipped: {skipped}")\n',
-            "              print(skipped)\n",
-        ),
+        script_replace={
+            ".github/scripts/validate_device_validation_shard.sh": (
+                'raise SystemExit(f"Required performance tests were skipped: {skipped}")',
+                "print(skipped)",
+            ),
+        },
     )
     reject_mutation(
         "release research-key whitespace guard weakened",
         android_replace=(
-            '          research_key_compact="${SUPABASE_PUBLISHABLE_KEY//[[:space:]]/}"\n',
-            '          research_key_compact="${SUPABASE_PUBLISHABLE_KEY:-}"\n',
+            "        run: python3 .github/scripts/verify_release_research_configuration.py",
+            "        run: echo skip release research guard",
         ),
     )
     reject_mutation(
         "release APK artifact research guard removed",
         android_replace=(
-            "        if: matrix.shard == 'release-apk' && env.RESEARCH_RELEASE_READY == 'true'\n",
-            "        if: matrix.shard == 'release-apk'\n",
+            "      - name: Verify release research configuration\n"
+            "        if: matrix.shard == 'release-apk' && (github.event_name != 'pull_request' || (github.actor != 'dependabot[bot]' && github.event.pull_request.head.repo.full_name == github.repository))\n",
+            "      - name: Verify release research configuration\n"
+            "        continue-on-error: true\n"
+            "        if: matrix.shard == 'release-apk' && (github.event_name != 'pull_request' || (github.actor != 'dependabot[bot]' && github.event.pull_request.head.repo.full_name == github.repository))\n",
         ),
     )
     reject_mutation(
@@ -599,22 +616,22 @@ def main() -> None:
     reject_mutation(
         "device fan-in no longer blocks on all shards",
         android_replace=(
-            '          test "${{ needs.device-validation-shard.result }}" = "success"\n',
-            "",
+            "        if: needs.device-validation-shard.result != 'success'\n",
+            "        if: false\n",
         ),
     )
     reject_mutation(
         "build fan-in loses release bundle result",
         android_replace=(
-            '          test "${{ needs.release-bundle.result }}" = "success"\n',
-            "",
+            "needs.release-bundle.result != 'success'",
+            "needs.quality.result != 'success'",
         ),
     )
     reject_mutation(
         "debug artifact current-run binding removed",
         android_replace=(
-            "          run-id: ${{ github.run_id }}\n",
-            "          run-id: 1\n",
+            "          name: gamehub-ultra-debug\n          path: ${{ runner.temp }}/debug-artifact\n",
+            "          name: gamehub-ultra-debug\n          run-id: 1\n          path: ${{ runner.temp }}/debug-artifact\n",
         ),
     )
     reject_mutation(
@@ -741,8 +758,8 @@ def main() -> None:
     reject_mutation(
         "coverage patch threshold weakened",
         coverage_replace=(
-            "            --min-patch-line 90\n",
-            "            --min-patch-line 50\n",
+            "--min-patch-line 90",
+            "--min-patch-line 50",
         ),
     )
     reject_mutation(
@@ -776,17 +793,21 @@ def main() -> None:
     )
     reject_mutation(
         "startup benchmark method mapped to library",
-        android_replace=(
-            "                    macro-startup) EXPECTED_METHOD=\"coldStartup\" ;;",
-            "                    macro-startup) EXPECTED_METHOD=\"navigationToLibrary\" ;;",
-        ),
+        script_replace={
+            ".github/scripts/validate_device_validation_shard.sh": (
+                'macro-startup) EXPECTED_METHOD="coldStartup"',
+                'macro-startup) EXPECTED_METHOD="navigationToLibrary"',
+            ),
+        },
     )
     reject_mutation(
         "library benchmark method mapped to settings",
-        android_replace=(
-            "                    macro-library) EXPECTED_METHOD=\"navigationToLibrary\" ;;",
-            "                    macro-library) EXPECTED_METHOD=\"navigationToSettings\" ;;",
-        ),
+        script_replace={
+            ".github/scripts/validate_device_validation_shard.sh": (
+                'macro-library) EXPECTED_METHOD="navigationToLibrary"',
+                'macro-library) EXPECTED_METHOD="navigationToSettings"',
+            ),
+        },
     )
 
     print(
