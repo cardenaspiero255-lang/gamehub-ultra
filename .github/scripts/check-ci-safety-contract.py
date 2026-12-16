@@ -745,6 +745,7 @@ def main() -> None:
         "device-validation",
         "Verify device validation shards",
         shell="bash",
+        allowed_if="needs.device-validation-shard.result != 'success'",
     )
     if normalized_if(device_gate.get("if")) != "needs.device-validation-shard.result != 'success'":
         fail("device fan-in must fail when a validation shard fails")
