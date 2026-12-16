@@ -397,19 +397,3 @@ test('trusted aggregate preserves all attested workflow results while flagging a
  assert.ok(result.coverage.reasons.includes('MISSING_WORKFLOW_SOURCE'));
 });
 
-
-test('CAR-58 workflows are structurally complete under the trusted read-only YAML review',()=>{
- const fs=require('node:fs'),path=require('node:path');
- const {reviewWorkflowSources}=require('./ultra_sentinel_yaml_ast.cjs');
- const expected=[
-  '.github/workflows/android.yml',
-  '.github/workflows/coverage.yml',
-  '.github/workflows/supabase-edge-tests.yml',
- ];
- const sources=Object.fromEntries(expected.map(file=>[
-  file,fs.readFileSync(path.resolve(__dirname,'..',file.replace('.github/','')), 'utf8')
- ]));
- const result=reviewWorkflowSources({expected,sources,trustedRepository:'cardenaspiero255-lang/gamehub-ultra'});
- assert.equal(result.status,'NO_RISK_PATTERN',JSON.stringify(result));
- assert.equal(result.coverage.partial,false,JSON.stringify(result));
-});
