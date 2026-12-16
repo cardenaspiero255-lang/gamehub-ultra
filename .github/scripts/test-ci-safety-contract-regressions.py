@@ -17,6 +17,7 @@ CONTRACT = ROOT / ".github/scripts/test-ci-safety-contract.sh"
 DEVICE_BUILD_SCRIPT = ROOT / ".github/scripts/run_device_validation_build.py"
 DEVICE_VALIDATE_SCRIPT = ROOT / ".github/scripts/validate_device_validation_shard.sh"
 RELEASE_GUARD_SCRIPT = ROOT / ".github/scripts/verify_release_research_configuration.py"
+PATCH_RUNNER_SCRIPT = ROOT / ".github/scripts/run_local_patch_coverage.py"
 SETTINGS = ROOT / "settings.gradle.kts"
 APP_GRADLE = ROOT / "app/build.gradle.kts"
 
@@ -452,7 +453,7 @@ def reject_mutation(
             CONTRACT,
             temp / ".github/scripts/test-ci-safety-contract.sh",
         )
-        for source in (DEVICE_BUILD_SCRIPT, DEVICE_VALIDATE_SCRIPT, RELEASE_GUARD_SCRIPT):
+        for source in (DEVICE_BUILD_SCRIPT, DEVICE_VALIDATE_SCRIPT, RELEASE_GUARD_SCRIPT, PATCH_RUNNER_SCRIPT):
             shutil.copy2(source, temp / ".github/scripts" / source.name)
         for relative, replacement in (script_replace or {}).items():
             target = temp / relative
