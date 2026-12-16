@@ -41,6 +41,8 @@ const forbidden = [
   "supabase/migrations/20261201_claim.sql", "package.json", "package-lock.json",
   "app/src/main/AndroidManifest.xml", "app/src/main/res/xml/network_security_config.xml",
   "app/src/main/java/com/gamehubultra/store/EpicAuthSecurity.kt",
+  "app/src/main/java/com/cardenaspiero255/gamehubultra/store/EpicAuthSecurity.kt",
+  "app/src/main/java/com/cardenaspiero255/gamehubultra/store/EpicAuthorizationRequestFactory.kt",
   "app/src/main/java/com/gamehubultra/store/EpicAuthorizationRequestFactory.kt",
   "app/src/main/java/com/gamehubultra/store/EpicIntegrationPolicy.kt",
   "app/build.gradle.kts", "build.gradle.kts", "settings.gradle.kts", "gradle.properties",
