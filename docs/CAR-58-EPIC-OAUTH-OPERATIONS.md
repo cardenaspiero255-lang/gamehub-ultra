@@ -26,7 +26,9 @@ The client ID is public configuration. The client secret is a credential and mus
 
 ### Supabase migration and Edge Function secrets
 
-Apply migration `supabase/migrations/20261208190000_epic_oauth_states.sql` before deploying the function. It creates the private state table, enables RLS, revokes client roles, and exposes an atomic consume RPC only to the service role.
+Apply migrations `supabase/migrations/20261208190000_epic_oauth_states.sql` and `supabase/migrations/20261216100000_epic_oauth_begin_rate_limit.sql` before deploying the function. They create the private one-time state store and the hashed per-client quota table, enable RLS, revoke client-role access, and expose only service-role RPCs for state consumption and quota enforcement.
+
+The public `begin` action is limited to 10 registrations per client IP in a rolling 60-second window. The Edge Function hashes only the `cf-connecting-ip` ingress header before sending the key to the database; it deliberately does not trust caller-supplied `x-forwarded-for`. Missing or malformed IP metadata shares a fail-closed fallback bucket. The quota RPC runs before cleanup or insertion of an OAuth state. If the quota service cannot be checked, the function returns `503` and creates no state record; an exhausted quota returns `429`. The database counter saturates at the rejected value, uses an atomic upsert for concurrent requests, and opportunistically removes at most 100 stale buckets per request.
 
 Deploy only the `epic-oauth-exchange` function after adding these secrets to the Supabase project's Edge Function secrets:
 
