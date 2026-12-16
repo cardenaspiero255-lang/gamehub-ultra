@@ -39,24 +39,20 @@ jobs:
           log_dir="$RUNNER_TEMP/quality-contracts"
           mkdir -p "$log_dir"
 
-          run_contract() {
-            case "$1" in
-              0) bash .github/scripts/test-benchmark-fast-path.sh ;;
-              1) python3 .github/scripts/test-ci-safety-contract-regressions.py ;;
-              2) python3 .github/scripts/test-local-patch-coverage.py ;;
-              3) bash .github/scripts/test-ci-safety-contract.sh ;;
-              4) python3 .github/scripts/test-sentry-release-auth-fallback.py ;;
-              5) python3 .github/scripts/test-ci-performance-metrics.py ;;
-              *) echo "Unknown quality logical shard: $1"; return 2 ;;
-            esac
-          }
-
           pids=()
           for logical_shard in "${logical_shards[@]}"; do
             (
               set -euo pipefail
               echo "Starting quality logical shard $logical_shard"
-              run_contract "$logical_shard"
+              case "$logical_shard" in
+                0) bash .github/scripts/test-benchmark-fast-path.sh ;;
+                1) python3 .github/scripts/test-ci-safety-contract-regressions.py ;;
+                2) python3 .github/scripts/test-local-patch-coverage.py ;;
+                3) bash .github/scripts/test-ci-safety-contract.sh ;;
+                4) python3 .github/scripts/test-sentry-release-auth-fallback.py ;;
+                5) python3 .github/scripts/test-ci-performance-metrics.py ;;
+                *) echo "Unknown quality logical shard: $logical_shard"; exit 2 ;;
+              esac
             ) >"$log_dir/shard-$logical_shard.log" 2>&1 &
             pids+=("$!")
           done
@@ -113,8 +109,6 @@ jobs:
       EPIC_AUTH_BACKEND_URL: ${{ vars.EPIC_AUTH_BACKEND_URL }}
       EPIC_OAUTH_CLIENT_ID: ${{ vars.EPIC_OAUTH_CLIENT_ID }}
       EPIC_OAUTH_REDIRECT_URI: ${{ vars.EPIC_OAUTH_REDIRECT_URI }}
-      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-      SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
       SENTRY_DSN: ""
     steps:
       - name: Checkout
@@ -223,6 +217,9 @@ jobs:
 
       - name: Run packed Android unit shards
         shell: bash
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
         run: |
           set -euo pipefail
           mapfile -t TEST_CLASSES < "$RUNNER_TEMP/android-test-classes.txt"
@@ -293,8 +290,9 @@ jobs:
               exit "$gradle_status"
             fi
 
-            delay=$((30 * attempt + 3 * ANDROID_RUNNER_INDEX))
-            echo "::warning::Transient Android test dependency resolution failure; retrying in ${delay}s ($((attempt + 1))/3)."
+            delay="$(python3 -c 'import sys; print(30 * int(sys.argv[1]) + 3 * int(sys.argv[2]))' "$attempt" "$ANDROID_RUNNER_INDEX")"
+            next_attempt="$(expr "$attempt" + 1)"
+            echo "::warning::Transient Android test dependency resolution failure; retrying in ${delay}s (${next_attempt}/3)."
             sleep "$delay"
           done
 
@@ -317,8 +315,6 @@ jobs:
       EPIC_AUTH_BACKEND_URL: ${{ vars.EPIC_AUTH_BACKEND_URL }}
       EPIC_OAUTH_CLIENT_ID: ${{ vars.EPIC_OAUTH_CLIENT_ID }}
       EPIC_OAUTH_REDIRECT_URI: ${{ vars.EPIC_OAUTH_REDIRECT_URI }}
-      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-      SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
       SENTRY_DSN: ""
     timeout-minutes: 15
     steps:
@@ -356,7 +352,7 @@ jobs:
               if [ "$attempt" -eq 3 ]; then
                 exit 1
               fi
-              sleep $((attempt * 10))
+              sleep "$(expr "$attempt" \* 10)"
             done
           fi
 
@@ -369,6 +365,9 @@ jobs:
 
       - name: Run fast quality gates
         shell: bash
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
         run: |
           set -euo pipefail
           QUALITY_LOG="$RUNNER_TEMP/quality-gates.log"
@@ -378,7 +377,11 @@ jobs:
           QUALITY_RETRY_BASE_SECONDS=5
           QUALITY_TRANSIENT_RE='Received status code (408|425|429|500|502|503|504)|Read timed out|Connect timed out|Connection reset|Temporary failure in name resolution|Remote host terminated the handshake'
 
-          run_quality_graph() {
+          : > "$QUALITY_LOG"
+          quality_attempt=1
+          while true; do
+            : > "$QUALITY_ATTEMPT_LOG"
+            set +e
             gradle \
               :app:lintDebug \
               --build-cache \
@@ -388,29 +391,25 @@ jobs:
               --configuration-cache-problems=fail \
               --console=plain \
               --stacktrace 2>&1 | tee "$QUALITY_ATTEMPT_LOG"
-          }
-
-          extract_quality_terminal_failure() {
-            awk '/^\* What went wrong:$/ { capture=1; block=$0 ORS; next } capture && /^\* Try:$/ { terminal=block; capture=0; next } capture { block=block $0 ORS } END { if (capture) terminal=block; printf "%s", terminal }' "$QUALITY_ATTEMPT_LOG" > "$QUALITY_TERMINAL_LOG"
-          }
-
-          : > "$QUALITY_LOG"
-          quality_attempt=1
-          while true; do
-            : > "$QUALITY_ATTEMPT_LOG"
-            if run_quality_graph; then
+            pipeline_codes=("${PIPESTATUS[@]}")
+            set -e
+            if [ "${pipeline_codes[1]}" -ne 0 ]; then
+              echo "::error::Failed to capture quality-gate output."
+              exit "${pipeline_codes[1]}"
+            fi
+            if [ "${pipeline_codes[0]}" -eq 0 ]; then
               cat "$QUALITY_ATTEMPT_LOG" >> "$QUALITY_LOG"
               break
             else
-              quality_status=$?
+              quality_status="${pipeline_codes[0]}"
             fi
             cat "$QUALITY_ATTEMPT_LOG" >> "$QUALITY_LOG"
 
-            if (( quality_attempt >= QUALITY_MAX_ATTEMPTS )); then
+            if [ "$quality_attempt" -ge "$QUALITY_MAX_ATTEMPTS" ]; then
               exit "$quality_status"
             fi
             : > "$QUALITY_TERMINAL_LOG"
-            extract_quality_terminal_failure
+            awk '/^\* What went wrong:$/ { capture=1; block=$0 ORS; next } capture && /^\* Try:$/ { terminal=block; capture=0; next } capture { block=block $0 ORS } END { if (capture) terminal=block; printf "%s", terminal }' "$QUALITY_ATTEMPT_LOG" > "$QUALITY_TERMINAL_LOG"
             if [[ ! -s "$QUALITY_TERMINAL_LOG" ]]; then
               exit "$quality_status"
             fi
@@ -418,9 +417,9 @@ jobs:
               exit "$quality_status"
             fi
 
-            sleep_seconds=$((QUALITY_RETRY_BASE_SECONDS * quality_attempt))
+            sleep_seconds="$(expr "$QUALITY_RETRY_BASE_SECONDS" \* "$quality_attempt")"
             sleep "$sleep_seconds"
-            quality_attempt=$((quality_attempt + 1))
+            quality_attempt="$(expr "$quality_attempt" + 1)"
           done
 
       - name: Upload quality diagnostics
@@ -457,8 +456,6 @@ jobs:
       EPIC_AUTH_BACKEND_URL: ${{ vars.EPIC_AUTH_BACKEND_URL }}
       EPIC_OAUTH_CLIENT_ID: ${{ vars.EPIC_OAUTH_CLIENT_ID }}
       EPIC_OAUTH_REDIRECT_URI: ${{ vars.EPIC_OAUTH_REDIRECT_URI }}
-      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-      SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
       SENTRY_DSN: ""
     steps:
       - name: Checkout
@@ -500,6 +497,8 @@ jobs:
       - name: Verify release research configuration
         shell: bash
         env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
           TRUSTED_RELEASE_CONTEXT: ${{ github.event_name != 'pull_request' || (github.actor != 'dependabot[bot]' && github.event.pull_request.head.repo.full_name == github.repository) }}
         run: |
           set -euo pipefail
@@ -536,6 +535,9 @@ jobs:
 
       - name: Build release bundle in parallel shard
         shell: bash
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
         run: |
           set -euo pipefail
           gradle :app:bundleRelease \
@@ -570,8 +572,6 @@ jobs:
       EPIC_AUTH_BACKEND_URL: ${{ vars.EPIC_AUTH_BACKEND_URL }}
       EPIC_OAUTH_CLIENT_ID: ${{ vars.EPIC_OAUTH_CLIENT_ID }}
       EPIC_OAUTH_REDIRECT_URI: ${{ vars.EPIC_OAUTH_REDIRECT_URI }}
-      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-      SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
       SENTRY_DSN: ""
     timeout-minutes: 45
     steps:
@@ -648,7 +648,7 @@ jobs:
               if [ "$attempt" -eq 3 ]; then
                 exit 1
               fi
-              sleep $((attempt * 10))
+              sleep "$(expr "$attempt" \* 10)"
             done
           fi
 
@@ -663,6 +663,8 @@ jobs:
         if: matrix.shard == 'release-apk'
         shell: bash
         env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
           TRUSTED_RELEASE_CONTEXT: ${{ github.event_name != 'pull_request' || (github.actor != 'dependabot[bot]' && github.event.pull_request.head.repo.full_name == github.repository) }}
         run: |
           set -euo pipefail
@@ -709,6 +711,9 @@ jobs:
 
       - name: Build shard while installing emulator runtime
         shell: bash
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
         run: |
           set -euo pipefail
           SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
@@ -852,7 +857,7 @@ jobs:
             echo "- build_start_epoch: $BUILD_START_EPOCH"
             echo "- emulator_launch_epoch: $EMULATOR_LAUNCH_EPOCH"
             echo "- build_complete_epoch: $BUILD_COMPLETE_EPOCH"
-            echo "- build_duration_seconds: $((BUILD_COMPLETE_EPOCH - BUILD_START_EPOCH))"
+            echo "- build_duration_seconds: $(expr "$BUILD_COMPLETE_EPOCH" - "$BUILD_START_EPOCH")"
           } > "$AB_METRICS"
 
       - name: Wait for API 35 emulator readiness
