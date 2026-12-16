@@ -32,6 +32,7 @@ dependencyResolutionManagement {
                 includeGroup("org.hamcrest")
                 includeGroup("org.jspecify")
                 includeGroup("com.google.auto.value")
+                includeGroup("org.ow2")
                 includeGroup("org.ow2.asm")
                 includeGroup("com.almworks.sqlite4java")
                 // sqlite4java inherits this parent POM; mirror it too to avoid Central 429 fallback.
