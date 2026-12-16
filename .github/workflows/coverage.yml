@@ -204,7 +204,7 @@ jobs:
               exit "$gradle_status"
             fi
 
-            delay="$(python3 -c 'import sys; print(30 * int(sys.argv[1]) + 3 * int(sys.argv[2]))' "$attempt" "$COVERAGE_RUNNER_INDEX")"
+            delay="$(expr "$attempt" \* 30)"
             next_attempt="$(expr "$attempt" + 1)"
             echo "::warning::Maven Central returned HTTP 429; retrying in ${delay}s (attempt ${next_attempt}/3)."
             sleep "$delay"
