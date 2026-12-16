@@ -274,4 +274,9 @@
     <string name="sentinel_card_ci_status">CI status: check GitHub</string>
     <string name="sentinel_card_disclaimer">Error reports and fixes require verification. The app does not show results without a verified connection.</string>
     <string name="sentinel_card_open_reviews">View reviews on GitHub</string>
+    <string name="regression_detector_title">Regression detector</string>
+    <string name="regression_detector_dismiss">Dismiss false positive</string>
+    <string name="regression_detector_set_baseline">Set last session as known-good baseline</string>
+    <string name="regression_detector_clear_baseline">Clear fixed baseline</string>
+    <string name="regression_detector_restore_dismissed">Restore dismissed alerts</string>
 </resources>
