@@ -40,6 +40,7 @@ pull_request_rules:
       - "-files ~= ^app/src/main/res/xml/"
       # Account/store authentication, OAuth and entitlement boundaries stay manual-only.
       - "-files ~= ^app/src/main/java/com/gamehubultra/store/"
+      - "-files ~= ^app/src/main/java/com/cardenaspiero255/gamehubultra/store/"
       - "-files ~= ^docs/SECURITY\\.md$"
       - "-files ~= ^README\\.md$"
     actions:
