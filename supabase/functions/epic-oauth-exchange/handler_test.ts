@@ -46,7 +46,11 @@ Deno.test(
     const handler = createEpicOAuthHandler({
       env: configuredEnv,
       fetcher: (input, init = {}) => {
-        calls.push({ url: String(input), init });
+        const url = String(input);
+        calls.push({ url, init });
+        if (url.endsWith("/rpc/consume_epic_oauth_begin_quota")) {
+          return Promise.resolve(response(true));
+        }
         return Promise.resolve(response({}, 201));
       },
     });
