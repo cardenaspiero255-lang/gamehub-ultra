@@ -274,4 +274,9 @@
     <string name="sentinel_card_ci_status">Estado de CI: consultar GitHub</string>
     <string name="sentinel_card_disclaimer">Los informes de errores y reparaciones requieren verificación. La aplicación no muestra resultados sin conexión comprobada.</string>
     <string name="sentinel_card_open_reviews">Ver revisiones en GitHub</string>
+    <string name="regression_detector_title">Detector de regresiones</string>
+    <string name="regression_detector_dismiss">Descartar falso positivo</string>
+    <string name="regression_detector_set_baseline">Fijar última sesión como referencia buena</string>
+    <string name="regression_detector_clear_baseline">Quitar referencia fijada</string>
+    <string name="regression_detector_restore_dismissed">Restaurar avisos descartados</string>
 </resources>

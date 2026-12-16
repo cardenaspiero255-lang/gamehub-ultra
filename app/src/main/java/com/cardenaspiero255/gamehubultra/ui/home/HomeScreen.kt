@@ -26,6 +26,7 @@ import com.cardenaspiero255.gamehubultra.domain.PerformanceEvent
 import com.cardenaspiero255.gamehubultra.domain.PerformanceProfile
 import com.cardenaspiero255.gamehubultra.domain.PerformanceState
 import com.cardenaspiero255.gamehubultra.domain.PerformanceTimeline
+import com.cardenaspiero255.gamehubultra.domain.RegressionReport
 import com.cardenaspiero255.gamehubultra.domain.SmartGameAssistantSuggestion
 import com.cardenaspiero255.gamehubultra.domain.SessionCoachMessage
 import com.cardenaspiero255.gamehubultra.domain.SessionCoachPostSessionReport
@@ -70,6 +71,12 @@ internal fun HomeScreen(
     lastSessionCoachReport: SessionCoachPostSessionReport?,
     onClearSessions: () -> Unit,
     onShareSessions: () -> Unit,
+    regressionGameName: String?,
+    regressionReport: RegressionReport?,
+    onDismissRegressionFinding: (String) -> Unit,
+    onSetLatestRegressionBaseline: () -> Unit,
+    onClearRegressionBaseline: () -> Unit,
+    onRestoreDismissedRegressionFindings: () -> Unit,
     adaptiveDecision: AdaptiveDecision?,
     smartRecommendation: com.cardenaspiero255.gamehubultra.domain.SmartPerformanceRecommendation,
     canRevertSmartRecommendation: Boolean,
@@ -250,6 +257,16 @@ internal fun HomeScreen(
                 sessions = sessionHistory,
                 onClear = onClearSessions,
                 onShare = onShareSessions
+            )
+        }
+        item {
+            RegressionDetectorCard(
+                gameName = regressionGameName,
+                report = regressionReport,
+                onDismissFinding = onDismissRegressionFinding,
+                onSetLatestAsBaseline = onSetLatestRegressionBaseline,
+                onClearBaseline = onClearRegressionBaseline,
+                onRestoreDismissed = onRestoreDismissedRegressionFindings
             )
         }
         item {

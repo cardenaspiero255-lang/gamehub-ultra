@@ -80,6 +80,10 @@ import com.cardenaspiero255.gamehubultra.domain.SmartGameAssistantSuggestion
 import com.cardenaspiero255.gamehubultra.domain.SmartPerformanceInput
 import com.cardenaspiero255.gamehubultra.domain.PerformanceTimelineBuilder
 import com.cardenaspiero255.gamehubultra.domain.EmulatorBackendDetector
+import com.cardenaspiero255.gamehubultra.data.RegressionDetectorActionRunner
+import com.cardenaspiero255.gamehubultra.data.RegressionDetectorCoordinator
+import com.cardenaspiero255.gamehubultra.data.RegressionDetectorSnapshot
+import com.cardenaspiero255.gamehubultra.data.RegressionDetectorStore
 import com.cardenaspiero255.gamehubultra.ui.GameHubViewModel
 import com.cardenaspiero255.gamehubultra.ui.components.GameHubWideNavigationRail
 import com.cardenaspiero255.gamehubultra.ui.components.SettingsScreen
@@ -332,6 +336,13 @@ internal fun GameHubUltraApp(
     var lastCompletedCoachSession by remember {
         mutableStateOf<com.cardenaspiero255.gamehubultra.data.SessionCoachStoredSession?>(null)
     }
+    val regressionDetectorStore = remember(context) { RegressionDetectorStore(context) }
+    val regressionCoordinator = remember(regressionDetectorStore) {
+        RegressionDetectorCoordinator(regressionDetectorStore)
+    }
+    var regressionRefreshToken by rememberSaveable { mutableIntStateOf(0) }
+    var regressionSnapshot by remember { mutableStateOf(RegressionDetectorSnapshot()) }
+    val regressionActions = remember(regressionCoordinator, scope) { RegressionDetectorActionRunner(scope, regressionCoordinator) { regressionRefreshToken += 1 } }
     var hydratedCoachSessionId by rememberSaveable { mutableStateOf<String?>(null) }
     var storeRefreshToken by rememberSaveable { mutableIntStateOf(0) }
     var appResumeRefreshToken by rememberSaveable { mutableIntStateOf(0) }
@@ -735,6 +746,21 @@ internal fun GameHubUltraApp(
         }
     }
 
+    LaunchedEffect(
+        regressionRefreshToken,
+        lastCompletedCoachSession,
+        sessionHistory,
+        appResumeRefreshToken
+    ) {
+        val completed = lastCompletedCoachSession
+        val profilesBySessionId = sessionHistory.associate { it.id to it.profileName }
+        regressionSnapshot = regressionCoordinator.refreshAsync(completed, profilesBySessionId)
+    }
+
+    val regressionTargetPackage = regressionSnapshot.targetPackage(uiState.selectedGamePackage)
+    val regressionReport = regressionSnapshot.reportFor(regressionTargetPackage)
+    val regressionTargetGameName = regressionTargetPackage?.let { pkg -> packageDisplayName(context, pkg) }
+
     val selectedProfileName = uiState.effectiveProfile.name
     val selectedGamePackage = uiState.selectedGamePackage
     val favoriteGames = uiState.favoriteGames
@@ -934,6 +960,12 @@ internal fun GameHubUltraApp(
                     viewModel.clearSessionHistory()
                 },
                 onShareSessions = { shareSessionHistory(context, sessionHistory) },
+                regressionGameName = regressionTargetGameName,
+                regressionReport = regressionReport,
+                onDismissRegressionFinding = { findingId -> regressionActions.run { it.dismissFinding(findingId) } },
+                onSetLatestRegressionBaseline = { regressionActions.run { it.markLatestAsBaseline(regressionReport) } },
+                onClearRegressionBaseline = { regressionActions.run { it.clearBaseline(regressionReport) } },
+                onRestoreDismissedRegressionFindings = { regressionActions.run { it.restoreDismissedFindings() } },
                 adaptiveDecision = adaptiveDecision,
                 smartRecommendation = smartRecommendation,
                 canRevertSmartRecommendation = canRevertSmartRecommendation,
