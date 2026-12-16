@@ -396,4 +396,3 @@ test('trusted aggregate preserves all attested workflow results while flagging a
  assert.equal(result.results[0].status,'NO_RISK_PATTERN');
  assert.ok(result.coverage.reasons.includes('MISSING_WORKFLOW_SOURCE'));
 });
-
