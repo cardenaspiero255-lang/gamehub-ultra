@@ -290,6 +290,7 @@ jobs:
               exit "$gradle_status"
             fi
 
+            # Fixed backoff avoids depending on matrix-derived shell arithmetic.
             delay="$(expr "$attempt" \* 30)"
             next_attempt="$(expr "$attempt" + 1)"
             echo "::warning::Transient Android test dependency resolution failure; retrying in ${delay}s (${next_attempt}/3)."
