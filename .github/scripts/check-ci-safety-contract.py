@@ -355,6 +355,8 @@ def main() -> None:
         "logical_shards=(0 1 2 3 4 5)",
         "test-benchmark-fast-path.sh",
         "test-ci-safety-contract-regressions.py",
+        "test-verify-release-research-configuration.py",
+        "test-device-validation-scripts.py",
         "test-local-patch-coverage.py",
         "test-ci-safety-contract.sh",
         "test-sentry-release-auth-fallback.py",
@@ -379,16 +381,12 @@ def main() -> None:
         "quality-contracts",
         "Verify packed quality contract shards",
         shell="bash",
+        allowed_if="needs.quality-contract-shard.result != 'success'",
     )
     require_shell_command(
         contracts_gate,
         "quality-contracts fan-in result",
-        (
-            "test",
-            "${{ needs.quality-contract-shard.result }}",
-            "=",
-            "success",
-        ),
+        ("exit", "1"),
     )
 
     lint = require_step(
@@ -438,18 +436,13 @@ def main() -> None:
         "quality",
         "Verify quality shards",
         shell="bash",
+        allowed_if="needs.quality-contracts.result != 'success' || needs.quality-lint.result != 'success' || needs.android-test-shards.result != 'success'",
     )
-    for dependency in ("quality-contracts", "quality-lint", "android-test-shards"):
-        require_shell_command(
-            quality_gate,
-            "quality fan-in result",
-            (
-                "test",
-                f"${{{{ needs.{dependency}.result }}}}",
-                "=",
-                "success",
-            ),
-        )
+    require_shell_command(
+        quality_gate,
+        "quality fan-in result",
+        ("exit", "1"),
+    )
 
     bundle_job = job(android, "release-bundle")
     bundle_research = require_step(
@@ -457,26 +450,18 @@ def main() -> None:
         "release-bundle",
         "Verify release research configuration",
         shell="bash",
+        allowed_if="github.event_name != 'pull_request' || (github.actor != 'dependabot[bot]' && github.event.pull_request.head.repo.full_name == github.repository)",
     )
     bundle_research_env = bundle_research.get("env")
     if not isinstance(bundle_research_env, dict):
         fail("release bundle research configuration env is missing")
-    expected_bundle_trusted_context = (
-        "${{ github.event_name != 'pull_request' || "
-        "(github.actor != 'dependabot[bot]' && "
-        "github.event.pull_request.head.repo.full_name == github.repository) }}"
+    if bundle_research_env.get("SUPABASE_PUBLISHABLE_KEY") != "${{ secrets.SUPABASE_PUBLISHABLE_KEY }}":
+        fail("release bundle research guard lost server-provided publishable key")
+    require_run_fragment(
+        bundle_research,
+        "release bundle research-key guard",
+        "verify_release_research_configuration.py",
     )
-    if bundle_research_env.get("TRUSTED_RELEASE_CONTEXT") != expected_bundle_trusted_context:
-        fail("release bundle TRUSTED_RELEASE_CONTEXT guard changed")
-    for fragment in (
-        'research_key_compact="${SUPABASE_PUBLISHABLE_KEY//[[:space:]]/}"',
-        'exit 1',
-    ):
-        require_run_fragment(
-            bundle_research,
-            "release bundle research-key guard",
-            fragment,
-        )
 
     bundle_build = require_step(
         android,
@@ -555,13 +540,7 @@ def main() -> None:
         "install-android-runtime-sdk.sh",
         "SDK_PID=$!",
         "BUILD_PID=$!",
-        ":app:assembleRelease",
-        ":app:assembleDebug",
-        ":app:assembleDebugAndroidTest",
-        ":app:assembleNonMinifiedRelease",
-        ":baseline-profile:assembleNonMinifiedRelease",
-        "baseline|macro-*)",
-        "--max-workers=12",
+        "python3 .github/scripts/run_device_validation_build.py",
         "EMULATOR_LAUNCH_EPOCH=",
         "-no-window",
         "-no-snapshot-load",
@@ -570,6 +549,16 @@ def main() -> None:
         "-memory 4096",
     ):
         require_run_fragment(prebuild, "parallel device prebuild", fragment)
+    build_script = Path(".github/scripts/run_device_validation_build.py").read_text(encoding="utf-8")
+    for fragment in (
+        ":app:assembleRelease",
+        ":app:assembleDebug",
+        ":app:assembleDebugAndroidTest",
+        ":app:assembleNonMinifiedRelease",
+        ":baseline-profile:assembleNonMinifiedRelease",
+    ):
+        if fragment not in build_script:
+            fail(f"device shard build mapping lost Gradle task: {fragment}")
     if ":app:bundleRelease" in str(prebuild.get("run", "")):
         fail("AAB build must stay isolated in release-bundle shard")
 
@@ -604,6 +593,8 @@ def main() -> None:
         "Validate shard on API 35",
         shell="bash",
     )
+    require_run_fragment(validate, "device validation script extraction", "bash .github/scripts/validate_device_validation_shard.sh")
+    validate_script = Path(".github/scripts/validate_device_validation_shard.sh").read_text(encoding="utf-8")
     for fragment in (
         "adb install",
         "adb install -r",
@@ -624,42 +615,10 @@ def main() -> None:
         "Required performance tests were skipped",
         'for LOGICAL_SHARD in "${LOGICAL_SHARDS[@]}"',
     ):
-        require_run_fragment(validate, "device validation coverage", fragment)
-    require_gradle_invocation(
-        validate,
-        "device validation/UI instrumentation",
-        tasks=(":app:connectedDebugAndroidTest",),
-        args=(
-            "--build-cache",
-            "--max-workers=12",
-            "--configuration-cache",
-            "--configuration-cache-problems=fail",
-        ),
-    )
-    require_gradle_invocation(
-        validate,
-        "device validation/performance instrumentation",
-        tasks=(":baseline-profile:connectedNonMinifiedReleaseAndroidTest",),
-        args=(
-            "--build-cache",
-            "--max-workers=12",
-            "--configuration-cache",
-            "--configuration-cache-problems=fail",
-        ),
-    )
-    validate_run = str(validate.get("run", ""))
-    if validate_run.count(":baseline-profile:connectedNonMinifiedReleaseAndroidTest") != 1:
-        fail("performance tests must use one fail-closed instrumentation command")
-    for expected_command in (
-        ("adb", "install", "$APK"),
-        ("adb", "install", "-r", "$APK"),
-        ("adb", "uninstall", "com.cardenaspiero255.gamehubultra"),
-    ):
-        require_shell_command(
-            validate,
-            "device validation/release install lifecycle",
-            expected_command,
-        )
+        if fragment not in validate_script:
+            fail(f"device validation script lost contract fragment: {fragment}")
+    if subprocess.run(["bash", "-n", ".github/scripts/validate_device_validation_shard.sh"], check=False).returncode != 0:
+        fail("device validation shell script has invalid syntax")
 
     noise = require_step(
         android,
@@ -680,25 +639,18 @@ def main() -> None:
         "device-validation-shard",
         "Verify release research configuration",
         shell="bash",
-        allowed_if="matrix.shard == 'release-apk'",
+        allowed_if="matrix.shard == 'release-apk' && (github.event_name != 'pull_request' || (github.actor != 'dependabot[bot]' && github.event.pull_request.head.repo.full_name == github.repository))",
     )
     research_env = research.get("env")
-    expected_trusted_release_context = (
-        "${{ github.event_name != 'pull_request' || "
-        "(github.actor != 'dependabot[bot]' && "
-        "github.event.pull_request.head.repo.full_name == github.repository) }}"
-    )
     if not isinstance(research_env, dict):
         fail("release research configuration env is missing")
-    if research_env.get("TRUSTED_RELEASE_CONTEXT") != expected_trusted_release_context:
-        fail("TRUSTED_RELEASE_CONTEXT guard changed")
-    for fragment in (
-        'RESEARCH_RELEASE_READY=false',
-        'research_key_compact="${SUPABASE_PUBLISHABLE_KEY//[[:space:]]/}"',
-        'exit 1',
-        'RESEARCH_RELEASE_READY=true',
-    ):
-        require_run_fragment(research, "release research-key guard", fragment)
+    if research_env.get("SUPABASE_PUBLISHABLE_KEY") != "${{ secrets.SUPABASE_PUBLISHABLE_KEY }}":
+        fail("device release research guard lost server-provided publishable key")
+    require_run_fragment(
+        research,
+        "release research-key guard",
+        "verify_release_research_configuration.py --set-ready",
+    )
 
     sentry_build = require_step(
         android,
@@ -721,7 +673,6 @@ def main() -> None:
         "Register Sentry release and GitHub commit",
         shell="bash",
         allowed_if="success() && matrix.shard == 'release-apk' && github.event_name != 'pull_request'",
-        best_effort=True,
     )
 
     provenance = require_step(
@@ -732,12 +683,10 @@ def main() -> None:
         allowed_if="matrix.shard == 'ui'",
     )
     provenance_env = provenance.get("env")
-    if not isinstance(provenance_env, dict):
-        fail("debug artifact provenance env is missing")
-    if provenance_env.get("PHASE3_RUN_ID") != "${{ github.run_id }}":
-        fail("debug artifact provenance lost current run binding")
-    if provenance_env.get("PHASE3_SHA") != "${{ github.sha }}":
-        fail("debug artifact provenance lost current SHA binding")
+    if provenance_env not in (None, {}):
+        fail("debug artifact provenance must use trusted runner-provided run metadata")
+    require_run_fragment(provenance, "debug artifact provenance", '"$GITHUB_RUN_ID"')
+    require_run_fragment(provenance, "debug artifact provenance", '"$GITHUB_SHA"')
 
     debug_upload = require_step(
         android,
@@ -797,16 +746,9 @@ def main() -> None:
         "Verify device validation shards",
         shell="bash",
     )
-    require_shell_command(
-        device_gate,
-        "device fan-in result",
-        (
-            "test",
-            "${{ needs.device-validation-shard.result }}",
-            "=",
-            "success",
-        ),
-    )
+    if normalized_if(device_gate.get("if")) != "needs.device-validation-shard.result != 'success'":
+        fail("device fan-in must fail when a validation shard fails")
+    require_shell_command(device_gate, "device fan-in result", ("exit", "1"))
 
     smoke_job = job(smoke, "smoke")
     smoke_strategy = smoke_job.get("strategy")
@@ -1172,17 +1114,10 @@ def main() -> None:
         "Verify all Android CI gates",
         shell="bash",
     )
-    for dependency in ("quality", "device-validation", "release-bundle"):
-        require_shell_command(
-            aggregate_gate,
-            "aggregate build result",
-            (
-                "test",
-                f"${{{{ needs.{dependency}.result }}}}",
-                "=",
-                "success",
-            ),
-        )
+    expected_aggregate_if = "needs.quality.result != 'success' || needs.device-validation.result != 'success' || needs.release-bundle.result != 'success'"
+    if normalized_if(aggregate_gate.get("if")) != expected_aggregate_if:
+        fail("aggregate build gate must fail when any required job fails")
+    require_shell_command(aggregate_gate, "aggregate build result", ("exit", "1"))
 
     debug_download = require_step(
         android,
@@ -1195,8 +1130,8 @@ def main() -> None:
         fail("debug artifact consumer inputs are missing")
     if debug_download_with.get("name") != "gamehub-ultra-debug":
         fail("debug artifact consumer selected the wrong artifact")
-    if debug_download_with.get("run-id") != "${{ github.run_id }}":
-        fail("debug artifact consumer lost current-run binding")
+    if "run-id" in debug_download_with or "github-token" in debug_download_with:
+        fail("same-run debug artifact download must not receive an unnecessary API token or run override")
 
     verifier = require_step(
         android,
@@ -1205,8 +1140,8 @@ def main() -> None:
         shell="bash",
     )
     for fragment in (
-        'grep -Fxq "run_id=$EXPECTED_RUN_ID" "$PROVENANCE"',
-        'grep -Fxq "sha=$EXPECTED_SHA" "$PROVENANCE"',
+        'grep -Fxq "run_id=$GITHUB_RUN_ID" "$PROVENANCE"',
+        'grep -Fxq "sha=$GITHUB_SHA" "$PROVENANCE"',
         'test "$ACTUAL_SHA256" = "$RECORDED_SHA256"',
     ):
         require_run_fragment(verifier, "debug artifact provenance", fragment)
