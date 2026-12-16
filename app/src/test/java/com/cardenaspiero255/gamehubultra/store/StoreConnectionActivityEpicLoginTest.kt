@@ -36,6 +36,18 @@ class StoreConnectionActivityEpicLoginTest {
         mainLooper.idle()
         return latch.count == 0L
     }
+
+    private fun awaitWebViewUrl(webView: WebView, timeoutMillis: Long = 2_000): String? {
+        val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMillis)
+        val mainLooper = Shadows.shadowOf(Looper.getMainLooper())
+        while (System.nanoTime() < deadline) {
+            mainLooper.idleFor(10, TimeUnit.MILLISECONDS)
+            Shadows.shadowOf(webView).lastLoadedUrl?.let { return it }
+            Thread.yield()
+        }
+        mainLooper.idle()
+        return Shadows.shadowOf(webView).lastLoadedUrl
+    }
     @Test
     fun epicAuthBackendOverrideIsRestrictedToDebugAndRejectsBlankValues() {
         assertEquals(
@@ -88,12 +100,13 @@ class StoreConnectionActivityEpicLoginTest {
             // Exercise the real Epic startup branch without making a backend request.
             controller.create()
             assertTrue(registered.await(2, TimeUnit.SECONDS))
-            Shadows.shadowOf(Looper.getMainLooper()).idle()
 
             val field = StoreConnectionActivity::class.java.getDeclaredField("webView")
                 .apply { isAccessible = true }
             val webView = field.get(activity) as WebView
-            val loaded = Uri.parse(checkNotNull(Shadows.shadowOf(webView).lastLoadedUrl))
+            // Registration signals before the coroutine resumes on Main; wait for the
+            // actual navigation instead of assuming one immediate looper idle is enough.
+            val loaded = Uri.parse(checkNotNull(awaitWebViewUrl(webView)))
 
             assertEquals("https", loaded.scheme)
             assertEquals("www.epicgames.com", loaded.host)
