@@ -10,6 +10,7 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR))
 
 import local_patch_coverage as gate
+import run_local_patch_coverage as runner
 
 
 class LocalPatchCoverageTest(unittest.TestCase):
@@ -781,3 +782,40 @@ val decision = evaluateVendor()
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CoverageRunnerRevisionTests(unittest.TestCase):
+    def test_explicit_patch_revisions_are_preserved(self):
+        with unittest.mock.patch("run_local_patch_coverage.subprocess.run") as run:
+            base, head = runner.resolve_revisions({
+                "PATCH_BASE_SHA": "a" * 40,
+                "PATCH_HEAD_SHA": "b" * 40,
+            })
+        self.assertEqual(base, "a" * 40)
+        self.assertEqual(head, "b" * 40)
+        run.assert_not_called()
+
+    def test_missing_or_zero_base_resolves_from_head_parent(self):
+        completed = subprocess.CompletedProcess(
+            args=["git", "rev-parse", "b" * 40 + "^"],
+            returncode=0,
+            stdout="c" * 40 + "\n",
+            stderr="",
+        )
+        with unittest.mock.patch(
+            "run_local_patch_coverage.subprocess.run",
+            return_value=completed,
+        ) as run:
+            base, head = runner.resolve_revisions({
+                "PATCH_BASE_SHA": "0" * 40,
+                "PATCH_HEAD_SHA": "b" * 40,
+            })
+        self.assertEqual(base, "c" * 40)
+        self.assertEqual(head, "b" * 40)
+        run.assert_called_once()
+
+    def test_missing_head_fails_closed(self):
+        with self.assertRaises(ValueError):
+            runner.resolve_revisions({"PATCH_BASE_SHA": "a" * 40})
+
+
