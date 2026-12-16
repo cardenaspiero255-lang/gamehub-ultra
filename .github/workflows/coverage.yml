@@ -221,7 +221,7 @@ jobs:
           while IFS= read -r file; do
             count="$(expr "$count" + 1)"
             runner_label="${RUNNER_NAME//[^A-Za-z0-9_-]/_}"
-  cp "$file" "$out/shard-${runner_label}-$count-$(basename "$file")"
+            cp "$file" "$out/shard-${runner_label}-$count-$(basename "$file")"
           done < <(
             find app/build -type f \( -name '*.exec' -o -name '*.ec' \) -size +0c -print
           )
