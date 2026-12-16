@@ -1034,11 +1034,15 @@ def main() -> None:
         shell="bash",
     )
     for fragment in (
-        ".github/scripts/local_patch_coverage.py",
+        ".github/scripts/run_local_patch_coverage.py",
         "report.xml",
         "--min-patch-line 90",
     ):
         require_run_fragment(local_patch, "local patch coverage", fragment)
+    patch_runner = Path(".github/scripts/run_local_patch_coverage.py").read_text(encoding="utf-8")
+    for fragment in ("local_patch_coverage.py", "PATCH_BASE_SHA", "PATCH_HEAD_SHA", "git", "rev-parse"):
+        if fragment not in patch_runner:
+            fail(f"local patch coverage runner lost revision validation: {fragment}")
 
     coverage_report_upload = require_step(
         coverage,
