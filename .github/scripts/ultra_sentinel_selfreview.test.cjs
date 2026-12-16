@@ -518,4 +518,6 @@ test('CAR-58 changed workflows have complete structural evidence in candidate ch
  const result=reviewWorkflowSources({expected,sources,trustedRepository:'cardenaspiero255-lang/gamehub-ultra'});
  assert.equal(result.status,'NO_RISK_PATTERN',JSON.stringify(result));
  assert.equal(result.coverage.partial,false,JSON.stringify(result));
+ assert.doesNotMatch(sources['.github/workflows/android.yml'], /^\\s{10}.*\\$\\{\\{\\s*needs\\./m,
+  'GitHub dependency results must be enforced by YAML step conditions, not shell interpolation');
 });
