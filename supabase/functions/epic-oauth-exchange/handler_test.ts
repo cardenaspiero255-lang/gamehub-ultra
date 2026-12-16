@@ -466,7 +466,10 @@ Deno.test(
       request({ action: "begin", state: validState }),
     );
     const payload = await result.json();
-    assert(result.status === 429, "rate-limited state registration must return 429");
+    assert(
+      result.status === 429,
+      "rate-limited state registration must return 429",
+    );
     assert(
       payload.error === "OAUTH_RATE_LIMITED",
       "rate-limited registration must return a stable error code",
