@@ -446,24 +446,35 @@ Deno.test(
 );
 
 Deno.test(
-  "Epic OAuth rate-limits begin requests before creating state rows",
+  "Epic OAuth rate-limits begin requests by trusted client IP before state writes",
   async () => {
-    const calls: string[] = [];
+    const calls: Array<{ url: string; init: RequestInit }> = [];
+    const clientIp = "203.0.113.42";
     const handler = createEpicOAuthHandler({
       env: configuredEnv,
       fetcher: (input, init = {}) => {
         const url = String(input);
-        calls.push(url);
+        calls.push({ url, init });
         if (url.endsWith("/rpc/consume_epic_oauth_begin_quota")) {
           return Promise.resolve(response(false));
         }
         return Promise.resolve(response({}, 201));
       },
     });
-
-    const result = await handler(
-      request({ action: "begin", state: validState }),
+    const beginRequest = new Request(
+      "https://edge.example.test/epic-oauth-exchange",
+      {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "cf-connecting-ip": clientIp,
+          "x-forwarded-for": "198.51.100.77",
+        },
+        body: JSON.stringify({ action: "begin", state: validState }),
+      },
     );
+
+    const result = await handler(beginRequest);
     const payload = await result.json();
     assert(
       result.status === 429,
@@ -475,8 +486,69 @@ Deno.test(
     );
     assert(
       calls.length === 1 &&
+        calls[0].url ===
+          supabaseUrl + "/rest/v1/rpc/consume_epic_oauth_begin_quota",
+      "rate limit must run before cleanup or state insertion",
+    );
+
+    const digest = await crypto.subtle.digest(
+      "SHA-256",
+      new TextEncoder().encode("epic-oauth-begin:" + clientIp.toLowerCase()),
+    );
+    const expectedClientKey = Array.from(new Uint8Array(digest))
+      .map((byte) => byte.toString(16).padStart(2, "0"))
+      .join("");
+    const rpcPayload = JSON.parse(String(calls[0].init.body));
+    assert(
+      rpcPayload.p_client_key === expectedClientKey,
+      "quota key must be a hash of the trusted CF client IP, not X-Forwarded-For",
+    );
+    const rpcHeaders = new Headers(calls[0].init.headers);
+    assert(
+      rpcHeaders.get("authorization") === "Bearer " + serviceRoleKey,
+      "quota RPC must use the server-only service role",
+    );
+  },
+);
+
+Deno.test(
+  "Epic OAuth fails closed when the begin quota service is unavailable",
+  async () => {
+    const calls: string[] = [];
+    const handler = createEpicOAuthHandler({
+      env: configuredEnv,
+      fetcher: (input) => {
+        calls.push(String(input));
+        return Promise.reject(new Error("quota service unavailable"));
+      },
+    });
+
+    const beginRequest = new Request(
+      "https://edge.example.test/epic-oauth-exchange",
+      {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "cf-connecting-ip": "203.0.113.43",
+        },
+        body: JSON.stringify({ action: "begin", state: validState }),
+      },
+    );
+    const result = await handler(beginRequest);
+    const payload = await result.json();
+
+    assert(
+      result.status === 503,
+      "quota backend failure must fail closed with 503",
+    );
+    assert(
+      payload.error === "OAUTH_RATE_LIMIT_UNAVAILABLE",
+      "quota backend failure must expose a stable non-sensitive error",
+    );
+    assert(
+      calls.length === 1 &&
         calls[0].endsWith("/rpc/consume_epic_oauth_begin_quota"),
-      "rate limit must be checked before cleanup or state insertion",
+      "state cleanup and insertion must not run when quota cannot be checked",
     );
   },
 );
