@@ -631,7 +631,7 @@ def main() -> None:
     reject_mutation(
         "debug artifact current-run binding removed",
         android_replace=(
-            "          name: gamehub-ultra-debug\n          path: ${{ runner.temp }}/debug-artifact\n",
+            "          name: gamehub-ultra-debug\n          path: ${{ runner.temp }}/phase3-debug-reuse\n",
             "          name: gamehub-ultra-debug\n          run-id: 1\n          path: ${{ runner.temp }}/debug-artifact\n",
         ),
     )
