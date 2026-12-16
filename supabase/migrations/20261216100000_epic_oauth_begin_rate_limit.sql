@@ -1,5 +1,5 @@
--- Short-lived, hashed client buckets for the public Epic OAuth state-registration endpoint.
--- The Edge Function supplies only a SHA-256 digest of Cloudflare's ingress client IP.
+-- Short-lived, keyed client buckets for the public Epic OAuth state-registration endpoint.
+-- The Edge Function supplies only an HMAC-SHA-256 digest of Cloudflare's ingress client IP.
 create table if not exists public.epic_oauth_begin_rate_limits (
     client_key text primary key
         check (client_key ~ '^[0-9a-f]{64}$'),
