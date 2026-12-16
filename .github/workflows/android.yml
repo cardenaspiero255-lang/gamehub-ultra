@@ -46,7 +46,7 @@ jobs:
               echo "Starting quality logical shard $logical_shard"
               case "$logical_shard" in
                 0) bash .github/scripts/test-benchmark-fast-path.sh ;;
-                1) python3 .github/scripts/test-ci-safety-contract-regressions.py && python3 .github/scripts/test_verify_release_research_configuration.py ;;
+                1) python3 .github/scripts/test-ci-safety-contract-regressions.py && python3 .github/scripts/test_verify_release_research_configuration.py && python3 .github/scripts/test_device_validation_scripts.py ;;
                 2) python3 .github/scripts/test-local-patch-coverage.py ;;
                 3) bash .github/scripts/test-ci-safety-contract.sh ;;
                 4) python3 .github/scripts/test-sentry-release-auth-fallback.py ;;
