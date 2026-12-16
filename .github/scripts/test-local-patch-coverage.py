@@ -821,3 +821,22 @@ class CoverageRunnerRevisionTests(unittest.TestCase):
             runner.resolve_revisions({"PATCH_BASE_SHA": "a" * 40})
 
 
+
+
+class CoverageWorkflowRevisionContractTests(unittest.TestCase):
+    def test_pull_request_coverage_builds_and_measures_exact_head_sha(self):
+        workflow = (
+            Path(__file__).resolve().parents[1] / "workflows" / "coverage.yml"
+        ).read_text(encoding="utf-8")
+        checkout_steps = workflow.split("- name: Checkout")[1:]
+        self.assertEqual(len(checkout_steps), 2)
+        expected_ref = (
+            "ref: ${{ github.event.pull_request.head.sha || github.sha }}"
+        )
+        for checkout in checkout_steps:
+            step = checkout.split("\\n      - name:", 1)[0]
+            self.assertIn(expected_ref, step)
+        self.assertIn(
+            "PATCH_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}",
+            workflow,
+        )
