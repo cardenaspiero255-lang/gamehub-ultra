@@ -3,10 +3,10 @@ const test=require('node:test'),assert=require('node:assert/strict');
 const {recordVerifiedRepair}=require('./ultra_sentinel_incidents.cjs');
 const A='a'.repeat(40),B='b'.repeat(40),C='c'.repeat(40);
 const valid=()=>({id:'sentinel-fix-2026',fixSha:A,redTestSha:B,greenTestSha:C,
- approvedBy:'reviewer',approval:'approved',verifiedAt:'2026-10-08T10:00:00Z',
+ approvedBy:'reviewer',approval:'approved',verifiedAt:new Date(Date.now()-60_000).toISOString(),
  evidenceUrl:'https://github.com/cardenaspiero255-lang/gamehub-ultra/pull/169',
  rule:'SPEECH_REENTRANT_RETRY',summary:'Fix verified recognition reentrancy lifecycle for CI',
- expiresAt:'2027-11-08T10:00:00Z'});
+ expiresAt:new Date(Date.now()+30*86400000).toISOString()});
 test('round18 normal verified provenance record remains a claim only',()=>{
  const verdict=recordVerifiedRepair(valid());
  assert.equal(verdict.status,'PROVENANCE_RECORDED');assert.equal(verdict.autoApply,false);
