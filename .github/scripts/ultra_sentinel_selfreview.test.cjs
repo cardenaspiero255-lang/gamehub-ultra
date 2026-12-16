@@ -512,6 +512,7 @@ test('CAR-58 changed workflows have complete structural evidence in candidate ch
   const local=path.resolve(__dirname,'..',file.replace('.github/',''));
   // Trusted sparse-checkout runs intentionally omit workflow files; the
   // candidate self-review job has the complete PR checkout and must assert them.
+  // Keep the own-review fallback read-only and pinned to the trusted default branch.
   if(!fs.existsSync(local))return;
   sources[file]=fs.readFileSync(local,'utf8');
  }
