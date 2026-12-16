@@ -11,7 +11,8 @@ const config = yaml.load(fs.readFileSync(path.resolve(".mergify.yml"), "utf8"));
 // mediante una regla fail-closed. Estas pruebas no dependen de que el archivo
 // actual tenga una forma concreta: también rechazan configuraciones
 // adversariales (claves null/false, extends, colas, etiquetas persistentes,
-// archivos privilegiados, condiciones faltantes o acciones de merge inseguras).
+// archivos privilegiados, condiciones faltantes, acciones de review que simulan
+// aprobación y acciones de merge inseguras).
 const required = ["build", "coverage", "Ultra Sentinel Core — own reviewer", "read-only-review"];
 const requiredConditions = [
   "base = main",
@@ -111,6 +112,7 @@ function mergeRuleViolations(rule) {
   }
   const actions = rule.actions;
   if (Object.hasOwn(actions, "queue")) found.push("queue action is not allowed");
+  if (Object.hasOwn(actions, "review")) found.push("review action is not allowed");
   const merge = actions.merge;
   if (!isPlainObject(merge)) {
     found.push("merge action must be an object");
@@ -163,6 +165,9 @@ function policyViolations(candidate) {
     }
     if (Object.hasOwn(rule.actions, "queue")) {
       found.push("pull_request_rules[" + i + "].actions.queue");
+    }
+    if (Object.hasOwn(rule.actions, "review")) {
+      found.push("pull_request_rules[" + i + "].actions.review");
     }
     if (Object.hasOwn(rule.actions, "merge")) {
       for (const reason of mergeRuleViolations(rule)) {
@@ -257,6 +262,8 @@ test("adversarial unsafe merge configurations are rejected", () => {
     ["merge rule with mixed allowed files", { pull_request_rules: [{ ...cloneRule(), conditions: cloneRule().conditions.map(c => c === "-files ~= ^\\.github/" ? "-files ~= ^never-matches$" : c) }] }],
     ["merge rule with positive files condition", { pull_request_rules: [{ ...cloneRule(), conditions: [...cloneRule().conditions, "files ~= ^app/"] }] }],
     ["merge rule with author condition", { pull_request_rules: [{ ...cloneRule(), conditions: [...cloneRule().conditions, "author = cardenaspiero255-lang"] }] }],
+    ["review:APPROVE", { pull_request_rules: [{ name: "x", conditions: [], actions: { review: { type: "APPROVE" } } }] }],
+    ["merge plus review:APPROVE", { pull_request_rules: [{ name: "x", conditions: requiredConditions, actions: { merge: { method: "squash" }, review: { type: "APPROVE" } } }] }],
     ["invalid roots", null], ["array root", []],
     ["invalid rules", { pull_request_rules: "invalid" }],
     ["invalid queue rules", { queue_rules: {} }],
@@ -275,6 +282,15 @@ test("benign comment and manual-only queue configurations are not flagged", () =
   assert.deepEqual(policyViolations(safe), []);
 });
 
+
+test("Mergify review actions that can fake approval are rejected", () => {
+  const reviewed = JSON.parse(JSON.stringify(config));
+  reviewed.pull_request_rules[0].actions.review = { type: "APPROVE" };
+  assert.notDeepEqual(policyViolations(reviewed), []);
+  assert.ok(
+    mergeRuleViolations(mergeRulesOf(reviewed)[0]).some(reason => reason.includes("review action")),
+  );
+});
 
 test("Ultra Sentinel own reviewer has a trusted pull_request fallback",()=>{
   const source=fs.readFileSync(path.resolve(".github/workflows/ultra-sentinel-auto-review.yml"),"utf8");
