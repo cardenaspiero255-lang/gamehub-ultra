@@ -6,7 +6,7 @@ const valid=()=>({id:'sentinel-fix-2026',fixSha:A,redTestSha:B,greenTestSha:C,
  approvedBy:'reviewer',approval:'approved',verifiedAt:'2026-10-08T10:00:00Z',
  evidenceUrl:'https://github.com/cardenaspiero255-lang/gamehub-ultra/pull/169',
  rule:'SPEECH_REENTRANT_RETRY',summary:'Fix verified recognition reentrancy lifecycle for CI',
- expiresAt:'2026-11-08T10:00:00Z'});
+ expiresAt:'2027-11-08T10:00:00Z'});
 test('round18 normal verified provenance record remains a claim only',()=>{
  const verdict=recordVerifiedRepair(valid());
  assert.equal(verdict.status,'PROVENANCE_RECORDED');assert.equal(verdict.autoApply,false);
