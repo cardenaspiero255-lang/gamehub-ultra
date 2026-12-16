@@ -220,12 +220,12 @@ jobs:
           count=0
           while IFS= read -r file; do
             count="$(expr "$count" + 1)"
-            cp "$file" "$out/shard-${COVERAGE_RUNNER_INDEX}-$count-$(basename "$file")"
+            cp "$file" "$out/shard-${GITHUB_RUNNER_ID}-$count-$(basename "$file")"
           done < <(
             find app/build -type f \( -name '*.exec' -o -name '*.ec' \) -size +0c -print
           )
           if [ "$count" -eq 0 ]; then
-            echo "::error::No JaCoCo execution data produced by coverage shard ${COVERAGE_RUNNER_INDEX}."
+            echo "::error::No JaCoCo execution data produced by this coverage shard."
             exit 1
           fi
           echo "Collected $count JaCoCo execution file(s)."
