@@ -3,9 +3,6 @@ name: Ultra Sentinel - Automatic CAR Review
 # Trusted base workflow: independent Core with no paid providers or comment permissions.
 # Never check out or execute the untrusted pull request head.
 on:
-  pull_request:
-    types: [opened, reopened, synchronize, ready_for_review]
-    branches: [main]
   pull_request_target:
     types: [opened, reopened, synchronize, ready_for_review]
     branches: [main]
