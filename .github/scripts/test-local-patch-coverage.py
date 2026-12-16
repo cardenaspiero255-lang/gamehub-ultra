@@ -830,12 +830,14 @@ class CoverageWorkflowRevisionContractTests(unittest.TestCase):
         ).read_text(encoding="utf-8")
         checkout_steps = workflow.split("- name: Checkout")[1:]
         self.assertEqual(len(checkout_steps), 2)
-        expected_ref = (
-            "ref: ${{ github.event.pull_request.head.sha || github.sha }}"
-        )
         for checkout in checkout_steps:
             step = checkout.split("\\n      - name:", 1)[0]
-            self.assertIn(expected_ref, step)
+            self.assertNotIn("ref: ${{ github.event.pull_request.head.sha", step)
+        self.assertEqual(workflow.count("git rev-parse HEAD^{tree}"), 2)
+        self.assertEqual(
+            workflow.count('git rev-parse "${PR_HEAD_SHA}^{tree}"'),
+            2,
+        )
         self.assertIn(
             "PATCH_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}",
             workflow,
