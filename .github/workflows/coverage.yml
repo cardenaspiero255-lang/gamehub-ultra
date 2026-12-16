@@ -347,14 +347,7 @@ jobs:
           PATCH_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
           PATCH_HEAD_SHA: ${{ github.sha }}
         shell: bash
-        run: |
-          set -euo pipefail
-          base_sha="${PATCH_BASE_SHA:-}"
-          head_sha="${PATCH_HEAD_SHA:-$GITHUB_SHA}"
-          if [ -z "$base_sha" ] || [[ "$base_sha" =~ ^0+$ ]]; then
-            base_sha="$(git rev-parse "$head_sha^")"
-          fi
-          python3 .github/scripts/local_patch_coverage.py             --xml app/build/reports/coverage/test/debug/report.xml             --base "$base_sha"             --head "$head_sha"             --min-patch-line 90
+        run: python3 .github/scripts/run_local_patch_coverage.py --xml app/build/reports/coverage/test/debug/report.xml --min-patch-line 90
 
       - name: Preserve coverage report
         if: always()
