@@ -782,10 +782,6 @@ val decision = evaluateVendor()
         self.assertTrue(gate.meets_threshold(stats, 90.0))
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class CoverageRunnerRevisionTests(unittest.TestCase):
     def test_explicit_patch_revisions_are_preserved(self):
         with patch("run_local_patch_coverage.subprocess.run") as run:
@@ -831,7 +827,7 @@ class CoverageWorkflowRevisionContractTests(unittest.TestCase):
         checkout_steps = workflow.split("- name: Checkout")[1:]
         self.assertEqual(len(checkout_steps), 2)
         for checkout in checkout_steps:
-            step = checkout.split("\\n      - name:", 1)[0]
+            step = checkout.split("\n      - name:", 1)[0]
             self.assertNotIn("ref: ${{ github.event.pull_request.head.sha", step)
         self.assertEqual(workflow.count("git rev-parse HEAD^{tree}"), 2)
         self.assertEqual(
@@ -842,3 +838,6 @@ class CoverageWorkflowRevisionContractTests(unittest.TestCase):
             "PATCH_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}",
             workflow,
         )
+
+if __name__ == "__main__":
+    unittest.main()
