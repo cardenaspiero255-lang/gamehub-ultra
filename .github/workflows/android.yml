@@ -845,9 +845,6 @@ jobs:
       - name: Record Phase 3 artifact provenance
         if: matrix.shard == 'ui'
         shell: bash
-        env:
-          PHASE3_RUN_ID: ${{ github.run_id }}
-          PHASE3_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
           ARTIFACT_DIR="app/build/outputs/apk/debug"
@@ -856,8 +853,8 @@ jobs:
           test -f "$APK"
           APK_SHA256="$(sha256sum "$APK" | awk '{print $1}')"
           {
-            printf 'run_id=%s\n' "$PHASE3_RUN_ID"
-            printf 'sha=%s\n' "$PHASE3_SHA"
+            printf 'run_id=%s\n' "$GITHUB_RUN_ID"
+            printf 'sha=%s\n' "$GITHUB_SHA"
             printf 'apk_sha256=%s\n' "$APK_SHA256"
           } > "$PROVENANCE"
 
@@ -1024,9 +1021,6 @@ jobs:
 
       - name: Verify Phase 3 artifact provenance
         shell: bash
-        env:
-          EXPECTED_RUN_ID: ${{ github.run_id }}
-          EXPECTED_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
           ARTIFACT_DIR="${RUNNER_TEMP}/phase3-debug-reuse"
@@ -1034,8 +1028,8 @@ jobs:
           PROVENANCE="$ARTIFACT_DIR/phase3-artifact-provenance.env"
           test -f "$APK"
           test -f "$PROVENANCE"
-          grep -Fxq "run_id=$EXPECTED_RUN_ID" "$PROVENANCE"
-          grep -Fxq "sha=$EXPECTED_SHA" "$PROVENANCE"
+          grep -Fxq "run_id=$GITHUB_RUN_ID" "$PROVENANCE"
+          grep -Fxq "sha=$GITHUB_SHA" "$PROVENANCE"
           RECORDED_SHA256="$(sed -n 's/^apk_sha256=//p' "$PROVENANCE")"
           test -n "$RECORDED_SHA256"
           test "$(printf '%s' "$RECORDED_SHA256" | wc -l)" -eq 0
