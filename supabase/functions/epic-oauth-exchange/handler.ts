@@ -254,18 +254,25 @@ export function createEpicOAuthHandler(
     if (action === "begin") {
       try {
         // Enforce a server-side per-client quota before any state-table write.
-        const quotaResponse = await dependencies.fetcher(
-          supabaseUrl + "/rest/v1/rpc/consume_epic_oauth_begin_quota",
-          {
-            method: "POST",
-            headers,
-            body: JSON.stringify({ p_client_key: await hashClientIp(request) }),
-          },
-        );
-        if (!quotaResponse.ok) {
+        let quotaAllowed: unknown;
+        try {
+          const quotaResponse = await dependencies.fetcher(
+            supabaseUrl + "/rest/v1/rpc/consume_epic_oauth_begin_quota",
+            {
+              method: "POST",
+              headers,
+              body: JSON.stringify({
+                p_client_key: await hashClientIp(request),
+              }),
+            },
+          );
+          if (!quotaResponse.ok) {
+            return json({ error: "OAUTH_RATE_LIMIT_UNAVAILABLE" }, 503);
+          }
+          quotaAllowed = await quotaResponse.json();
+        } catch {
           return json({ error: "OAUTH_RATE_LIMIT_UNAVAILABLE" }, 503);
         }
-        const quotaAllowed = await quotaResponse.json();
         if (quotaAllowed !== true) {
           return json({ error: "OAUTH_RATE_LIMITED" }, 429);
         }
