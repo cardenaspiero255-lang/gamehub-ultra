@@ -204,6 +204,7 @@ jobs:
               exit "$gradle_status"
             fi
 
+            # Fixed backoff avoids depending on matrix-derived shell arithmetic.
             delay="$(expr "$attempt" \* 30)"
             next_attempt="$(expr "$attempt" + 1)"
             echo "::warning::Maven Central returned HTTP 429; retrying in ${delay}s (attempt ${next_attempt}/3)."
