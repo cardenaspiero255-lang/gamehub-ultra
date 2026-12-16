@@ -69,10 +69,10 @@ test('unknown builds or lack of consent prevent release-linked rollback advice',
 });
 test('human-approved repair memory requires immutable RED/GREEN and valid evidence',()=>{
  const valid={id:'sentinel-fix-2026',fixSha:A,redTestSha:B,greenTestSha:C,
-  approvedBy:'reviewer',approval:'approved',verifiedAt:new Date(Date.now()-60_000).toISOString(),
+  approvedBy:'reviewer',approval:'approved',verifiedAt:'2026-10-08T10:00:00Z',
   evidenceUrl:'https://github.com/cardenaspiero255-lang/gamehub-ultra/pull/167',
   rule:'SPEECH_REENTRANT_RETRY',summary:'Fix voice recognition reentrancy lifecycle',
-  expiresAt:new Date(Date.now()+30*86400000).toISOString()};
+  expiresAt:'2026-11-08T10:00:00Z'};
  assert.equal(recordVerifiedRepair(valid).status,'PROVENANCE_RECORDED');
  assert.equal(recordVerifiedRepair({...valid,approval:'suggested'}).status,'REJECTED');
  assert.equal(recordVerifiedRepair({...valid,redTestSha:null}).status,'REJECTED');
