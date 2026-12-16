@@ -1,10 +1,8 @@
 #!/usr/bin/env python3
 """Regression tests for the trusted release research configuration guard."""
 
-import os
 import tempfile
 import unittest
-from unittest.mock import patch
 
 from verify_release_research_configuration import validate_configuration
 
