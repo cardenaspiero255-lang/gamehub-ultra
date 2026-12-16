@@ -1003,8 +1003,6 @@ jobs:
         with:
           name: gamehub-ultra-debug
           path: ${{ runner.temp }}/phase3-debug-reuse
-          run-id: ${{ github.run_id }}
-          github-token: ${{ github.token }}
           merge-multiple: false
 
       - name: Verify Phase 3 artifact provenance
