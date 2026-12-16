@@ -72,7 +72,7 @@ test('human-approved repair memory requires immutable RED/GREEN and valid eviden
   approvedBy:'reviewer',approval:'approved',verifiedAt:'2026-10-08T10:00:00Z',
   evidenceUrl:'https://github.com/cardenaspiero255-lang/gamehub-ultra/pull/167',
   rule:'SPEECH_REENTRANT_RETRY',summary:'Fix voice recognition reentrancy lifecycle',
-  expiresAt:'2026-11-08T10:00:00Z'};
+  expiresAt:'2027-11-08T10:00:00Z'};
  assert.equal(recordVerifiedRepair(valid).status,'PROVENANCE_RECORDED');
  assert.equal(recordVerifiedRepair({...valid,approval:'suggested'}).status,'REJECTED');
  assert.equal(recordVerifiedRepair({...valid,redTestSha:null}).status,'REJECTED');
