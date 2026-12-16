@@ -274,3 +274,13 @@ test("benign comment and manual-only queue configurations are not flagged", () =
   }));
   assert.deepEqual(policyViolations(safe), []);
 });
+
+
+test("Ultra Sentinel own reviewer has a trusted pull_request fallback",()=>{
+  const source=fs.readFileSync(path.resolve(".github/workflows/ultra-sentinel-auto-review.yml"),"utf8");
+  assert.match(source,/^  pull_request:\s*$/m);
+  assert.match(source,/ref:\s*\$\{\{\s*github\.event\.repository\.default_branch\s*\}\}/);
+  assert.match(source,/permissions:[\s\S]*?contents:\s*read[\s\S]*?pull-requests:\s*read[\s\S]*?actions:\s*read/);
+  assert.doesNotMatch(source,/contents:\s*write|pull-requests:\s*write|actions:\s*write/);
+  assert.doesNotMatch(source,/ref:\s*\$\{\{\s*github\.event\.pull_request\.head\.sha\s*\}\}/);
+});
