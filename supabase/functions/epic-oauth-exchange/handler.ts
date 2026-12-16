@@ -158,9 +158,20 @@ function trustedClientIp(request: Request): string {
   return "unknown";
 }
 
-async function hashClientIp(request: Request): Promise<string> {
-  const digest = await crypto.subtle.digest(
-    "SHA-256",
+async function hashClientIp(
+  request: Request,
+  serverOnlyKey: string,
+): Promise<string> {
+  const hmacKey = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(serverOnlyKey),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const digest = await crypto.subtle.sign(
+    "HMAC",
+    hmacKey,
     new TextEncoder().encode("epic-oauth-begin:" + trustedClientIp(request)),
   );
   return Array.from(new Uint8Array(digest))
@@ -262,7 +273,7 @@ export function createEpicOAuthHandler(
               method: "POST",
               headers,
               body: JSON.stringify({
-                p_client_key: await hashClientIp(request),
+                p_client_key: await hashClientIp(request, serviceRoleKey),
               }),
             },
           );
