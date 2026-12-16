@@ -497,3 +497,25 @@ test('P1 trusted self-review attests exact YAML parser computed-input provenance
  assert.doesNotThrow(()=>require('./ultra_sentinel_capabilities.cjs').findCapabilities(ast),
   'trusted analyzer must resolve the complete immutable YAML inspector program');
 });
+
+
+test('CAR-58 changed workflows have complete structural evidence in candidate checkout',()=>{
+ const fs=require('node:fs'),path=require('node:path');
+ const {reviewWorkflowSources}=require('./ultra_sentinel_yaml_ast.cjs');
+ const expected=[
+  '.github/workflows/android.yml',
+  '.github/workflows/coverage.yml',
+  '.github/workflows/supabase-edge-tests.yml',
+ ];
+ const sources={};
+ for(const file of expected){
+  const local=path.resolve(__dirname,'..',file.replace('.github/',''));
+  // Trusted sparse-checkout runs intentionally omit workflow files; the
+  // candidate self-review job has the complete PR checkout and must assert them.
+  if(!fs.existsSync(local))return;
+  sources[file]=fs.readFileSync(local,'utf8');
+ }
+ const result=reviewWorkflowSources({expected,sources,trustedRepository:'cardenaspiero255-lang/gamehub-ultra'});
+ assert.equal(result.status,'NO_RISK_PATTERN',JSON.stringify(result));
+ assert.equal(result.coverage.partial,false,JSON.stringify(result));
+});
