@@ -69,6 +69,7 @@ def robolectric_mirror_contract_cases() -> None:
         "org.hamcrest",
         "org.jspecify",
         "com.google.auto.value",
+        "org.ow2",
         "org.ow2.asm",
         "com.almworks.sqlite4java",
         "com.ibm.icu",
