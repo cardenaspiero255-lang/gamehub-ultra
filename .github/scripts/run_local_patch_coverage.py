@@ -8,14 +8,15 @@ import sys
 from pathlib import Path
 
 
-def resolve_revisions(env, *, run=subprocess.run):
+def resolve_revisions(env, *, run=None):
+    runner = run or subprocess.run
     head = (env.get("PATCH_HEAD_SHA") or env.get("GITHUB_SHA") or "").strip()
     if not head or any(char not in "0123456789abcdefABCDEF" for char in head) or len(head) != 40:
         raise ValueError("A full trusted patch HEAD SHA is required.")
 
     base = (env.get("PATCH_BASE_SHA") or "").strip()
     if not base or (set(base) == {"0"}):
-        result = run(
+        result = runner(
             ["git", "rev-parse", f"{head}^"],
             check=False,
             text=True,
@@ -30,7 +31,7 @@ def resolve_revisions(env, *, run=subprocess.run):
     return base, head
 
 
-def build_command(env, *, xml_path, minimum=90.0, run=subprocess.run):
+def build_command(env, *, xml_path, minimum=90.0, run=None):
     base, head = resolve_revisions(env, run=run)
     script = Path(__file__).with_name("local_patch_coverage.py")
     return [
