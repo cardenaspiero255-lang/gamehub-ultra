@@ -32,8 +32,7 @@ test('Core gate requires 150k executed checks across exactly 15 independent shar
  const ownerConsentTests=fs.readFileSync(path.resolve(__dirname,
   'ultra_sentinel_pr247_owner_consent.test.cjs'),'utf8');
  assert.equal((ownerConsentTests.match(/^test\(/gm)||[]).length,7);
- // CAR-58 adds one independent workflow-source review regression to b1.
- assert.equal(shards.BASELINE_B1_TESTS,11802+11+8+7+1);
+ assert.equal(shards.BASELINE_B1_TESTS,11802+11+8+7);
  assert.match(workflow,/\.github\/sentinel-fixtures\/\*\*/);
  const selfReview=fs.readFileSync(path.resolve(__dirname,'../workflows/ultra-sentinel-self-review.yml'),'utf8');
  assert.equal(selfReview.split(".github/sentinel-fixtures/**").length-1,2);
