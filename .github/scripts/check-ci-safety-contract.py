@@ -1118,6 +1118,7 @@ def main() -> None:
         "build",
         "Verify all Android CI gates",
         shell="bash",
+        allowed_if="needs.quality.result != 'success' || needs.device-validation.result != 'success' || needs.release-bundle.result != 'success'",
     )
     expected_aggregate_if = "needs.quality.result != 'success' || needs.device-validation.result != 'success' || needs.release-bundle.result != 'success'"
     if normalized_if(aggregate_gate.get("if")) != expected_aggregate_if:
