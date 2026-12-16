@@ -518,9 +518,9 @@ test('CAR-58 changed workflows have complete structural evidence in candidate ch
  const result=reviewWorkflowSources({expected,sources,trustedRepository:'cardenaspiero255-lang/gamehub-ultra'});
  assert.equal(result.status,'NO_RISK_PATTERN',JSON.stringify(result));
  assert.equal(result.coverage.partial,false,JSON.stringify(result));
- assert.doesNotMatch(sources['.github/workflows/android.yml'], /^\\s{10}.*\\$\\{\\{\\s*needs\\./m,
+ assert.doesNotMatch(sources['.github/workflows/android.yml'], /^\s{10}.*\$\{\{\s*needs\./m,
   'GitHub dependency results must be enforced by YAML step conditions, not shell interpolation');
- const downloadStep=sources['.github/workflows/android.yml'].match(/uses:\\s*actions\\/download-artifact@[a-f0-9]{40}[\\s\\S]*?with:([\\s\\S]*?)(?=\\n\\s{6}- name:|$)/);
+ const downloadStep=sources['.github/workflows/android.yml'].match(/uses:\s*actions\/download-artifact@[a-f0-9]{40}[\s\S]*?with:([\s\S]*?)(?=\n\s{6}- name:|$)/);
  assert.ok(downloadStep,'same-run debug artifact download must remain present');
  assert.doesNotMatch(downloadStep[1],/github-token|run-id/,
   'same-run artifact download must not receive an unnecessary API token');
