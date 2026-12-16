@@ -25,7 +25,7 @@ security definer
 set search_path = ''
 as $$
 declare
-    current_time timestamptz := clock_timestamp();
+    v_now timestamptz := clock_timestamp();
     request_allowed boolean;
 begin
     if p_client_key is null or p_client_key !~ '^[0-9a-f]{64}$' then
@@ -38,7 +38,7 @@ begin
     where client_key in (
         select client_key
         from public.epic_oauth_begin_rate_limits
-        where updated_at < current_time - interval '15 minutes'
+        where updated_at < v_now - interval '15 minutes'
         order by updated_at
         limit 100
     );
@@ -52,20 +52,20 @@ begin
         request_count,
         updated_at
     )
-    values (p_client_key, current_time, 1, current_time)
+    values (p_client_key, v_now, 1, v_now)
     on conflict (client_key) do update
     set
         window_started_at = case
-            when existing.window_started_at <= current_time - interval '60 seconds'
-                then current_time
+            when existing.window_started_at <= v_now - interval '60 seconds'
+                then v_now
             else existing.window_started_at
         end,
         request_count = case
-            when existing.window_started_at <= current_time - interval '60 seconds'
+            when existing.window_started_at <= v_now - interval '60 seconds'
                 then 1
             else least(existing.request_count + 1, 11)
         end,
-        updated_at = current_time
+        updated_at = v_now
     returning request_count <= 10 into request_allowed;
 
     return request_allowed;
