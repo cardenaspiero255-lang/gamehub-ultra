@@ -101,6 +101,31 @@ class EpicIntegrationPolicyTest {
         deniedCallbacks.forEach { assertNull(code(it, state)) }
     }
 
+    @Test fun registeredOAuthDenialIsRecognizedOnlyWithTheExpectedState() {
+        val denied = "$redirect?state=$state&error=access_denied"
+        assertEquals(true, EpicIntegrationPolicy.isAuthorizationError(denied, state, redirect))
+        assertEquals(false, EpicIntegrationPolicy.isAuthorizationError(denied, "b".repeat(64), redirect))
+        assertEquals(false, EpicIntegrationPolicy.isAuthorizationError(denied, null, redirect))
+        assertEquals(false, EpicIntegrationPolicy.isAuthorizationError(
+            "https://www.epicgames.com/id/login?state=$state&error=access_denied",
+            state,
+            redirect
+        ))
+    }
+
+    @Test fun malformedOrAmbiguousOAuthDenialsAreNotTreatedAsValidCallbacks() {
+        val callbacks = listOf(
+            "$redirect?state=$state&error=",
+            "$redirect?state=$state&error=access_denied&error=invalid_scope",
+            "$redirect?state=$state&state=$state&error=access_denied",
+            "$redirect?state=$state&error=access_denied#fragment",
+            "$redirect?state=$state&error=%GG"
+        )
+        callbacks.forEach {
+            assertEquals(false, EpicIntegrationPolicy.isAuthorizationError(it, state, redirect))
+        }
+    }
+
     @Test fun unrelatedBrowserPageOrHtmlBodyNeverGrantsAuthorization() {
         assertNull(code(
             "https://www.epicgames.com/id/login?state=$state&code=token", state
