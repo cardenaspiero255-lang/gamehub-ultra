@@ -1,6 +1,10 @@
 package com.cardenaspiero255.gamehubultra.ui.components
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.test.hasRole
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNode
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.cardenaspiero255.gamehubultra.GameInfo
@@ -45,7 +49,7 @@ class UnifiedStoreLibrarySectionComposeTest {
         }
 
         composeRule.onNodeWithText("Coincidencia de título · origen independiente").assertExists()
-        composeRule.onNodeWithText("Steam").performClick()
+        composeRule.onNode(hasText("Steam") and hasRole(Role.Checkbox)).performClick()
         composeRule.onNodeWithText("Caché local · sesión no verificada").assertExists()
         composeRule.onNodeWithText("Instalados").performClick()
         composeRule.onNodeWithText("Aplicación local").assertExists()
@@ -68,10 +72,10 @@ class UnifiedStoreLibrarySectionComposeTest {
 
         composeRule.onNodeWithText("Steam: 1 en caché · sesión no verificada").assertExists()
         composeRule.onNodeWithText("Epic: 1 en caché · sesión no verificada").assertExists()
-        composeRule.onNodeWithText("Epic").performClick()
+        composeRule.onNode(hasText("Epic") and hasRole(Role.Checkbox)).performClick()
         composeRule.onNodeWithText("Steam-only game").assertDoesNotExist()
         composeRule.onNodeWithText("Epic-only game").assertExists()
-        composeRule.onNodeWithText("Steam").performClick()
+        composeRule.onNode(hasText("Steam") and hasRole(Role.Checkbox)).performClick()
         composeRule.onNodeWithText("Epic-only game").assertDoesNotExist()
         composeRule.onNodeWithText("Steam-only game").assertExists()
         composeRule.onNodeWithText("Todos").performClick()
