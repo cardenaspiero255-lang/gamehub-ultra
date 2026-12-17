@@ -74,8 +74,8 @@ class UnifiedStoreLibrarySectionComposeTest {
         }
 
         composeRule.onNodeWithText("Steam: 1 en caché · sesión no verificada").assertExists()
-        composeRule.onNodeWithText("Epic: 1 en caché · sesión no verificada").assertExists()
-        composeRule.onNodeWithTag("unified-source-epic").performClick()
+        composeRule.onNodeWithText("Epic: 1 juegos visibles en caché").assertExists()
+        composeRule.onNodeWithTag("unified-source-epic_games").performClick()
         composeRule.onNodeWithText("Steam-only game").assertDoesNotExist()
         composeRule.onNodeWithText("Epic-only game").assertExists()
         composeRule.onNodeWithTag("unified-source-steam").performClick()
