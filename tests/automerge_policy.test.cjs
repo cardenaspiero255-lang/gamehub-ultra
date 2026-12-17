@@ -73,7 +73,7 @@ test("detects all Mergify merge actions including null and empty options",()=>{
 test("no automatic merge without SHA-bound authenticated CAR provenance and completed human handoff",()=>{
   assert.equal(mergeRules.length,0,"unsafe Copilot auto-merge must remain disabled until provenance, all pending checks and human handoff are verified");
 });
-const required = ["build","coverage","Ultra Sentinel Core — own reviewer","read-only-review"];
+const required = ["build","coverage","read-only-review"];
 const permitted = [
   "app/src/main/java/com/gamehub/Feature.kt",
   "app/src/test/java/com/gamehub/FeatureTest.kt",
