@@ -10,6 +10,8 @@
 - Filtros de origen, búsqueda por título o ID de proveedor y reutilización de favoritos/recientes locales.
 - Navegación offline sobre los metadatos almacenados sin iniciar sesiones remotas.
 - Las listas Steam/Epic continúan limitadas por los datos disponibles en la caché existente y por la política de cuenta activa de Steam.
+- Estado de conexión por proveedor: Steam reutiliza `SteamAccountVisibilityPolicy` para la cuenta activa y su caché/antigüedad; Epic reutiliza `EpicConnectionHealth` por cuenta vinculada y metadatos locales. Se distinguen ausencia de cuenta, caché ausente/antigua y sesión no verificada.
+- Los estados se muestran sin IDs de cuenta, tokens ni afirmaciones de autenticación live. Si no hay una cuenta Steam activa, se indica que hay cuentas vinculadas pero que debe activarse una para exponer su caché.
 
 ## Límites de integración
 
