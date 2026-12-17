@@ -992,6 +992,8 @@ internal fun GameHubUltraApp(
                 recentGamePackages = recentGamePackages,
                 manualGamePackages = manualGamePackages,
                 storeGames = visibleStoreGames,
+                allStoreGames = storeGames,
+                connectedAccountsRepository = connectedAccountsRepository,
                 selectedProfile = uiState.effectiveProfile,
                 runtimeDiagnostics = runtimeDiagnostics,
                 sessionHistory = sessionHistory,

@@ -43,12 +43,16 @@ class UnifiedStoreLibrarySectionComposeTest {
                 ),
                 favoritePackages = setOf("com.re4"),
                 recentPackages = listOf("com.re4"),
+                steamConnectionStatus = "Biblioteca Steam en caché; sesión no verificada.",
+                epicConnectionStatus = "Epic: biblioteca local en caché; sesión no verificada.",
                 query = "",
                 localFilter = LibraryLocalFilter.ALL
             )
         }
 
         composeRule.onNodeWithText("Coincidencia de título · origen independiente").assertExists()
+        composeRule.onNodeWithText("Biblioteca Steam en caché; sesión no verificada.").assertExists()
+        composeRule.onNodeWithText("Epic: biblioteca local en caché; sesión no verificada.").assertExists()
         composeRule.onNode(hasText("Steam") and hasRole(Role.Checkbox)).performClick()
         composeRule.onNodeWithText("Caché local · sesión no verificada").assertExists()
         composeRule.onNodeWithText("Instalados").performClick()
@@ -65,6 +69,8 @@ class UnifiedStoreLibrarySectionComposeTest {
                 ),
                 favoritePackages = emptySet(),
                 recentPackages = emptyList(),
+                steamConnectionStatus = "Sin biblioteca Steam local; inicia sesión para sincronizar.",
+                epicConnectionStatus = "Epic: biblioteca local en caché; sesión no verificada.",
                 query = "",
                 localFilter = LibraryLocalFilter.ALL
             )
@@ -90,6 +96,8 @@ class UnifiedStoreLibrarySectionComposeTest {
                 ),
                 favoritePackages = setOf("com.nonexistent"),
                 recentPackages = listOf("com.nonexistent"),
+                steamConnectionStatus = "Sin biblioteca Steam local; inicia sesión para sincronizar.",
+                epicConnectionStatus = "Epic: sin cuenta vinculada.",
                 query = "Saved",
                 localFilter = LibraryLocalFilter.FAVORITES
             )

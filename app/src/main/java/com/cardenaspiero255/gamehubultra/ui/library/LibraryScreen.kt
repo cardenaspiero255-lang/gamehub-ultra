@@ -33,10 +33,12 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cardenaspiero255.gamehubultra.GameInfo
 import com.cardenaspiero255.gamehubultra.GameLauncher
 import com.cardenaspiero255.gamehubultra.GameLibrary
 import com.cardenaspiero255.gamehubultra.R
+import com.cardenaspiero255.gamehubultra.data.ConnectedGameAccountsStateRepository
 import com.cardenaspiero255.gamehubultra.data.GameSessionRecord
 import com.cardenaspiero255.gamehubultra.data.StoreLibraryGame
 import com.cardenaspiero255.gamehubultra.domain.PerformanceProfile
@@ -64,6 +66,8 @@ internal fun LibraryScreen(
     recentGamePackages: List<String>,
     manualGamePackages: Set<String>,
     storeGames: List<StoreLibraryGame>,
+    allStoreGames: List<StoreLibraryGame>,
+    connectedAccountsRepository: ConnectedGameAccountsStateRepository,
     selectedProfile: PerformanceProfile,
     runtimeDiagnostics: RuntimeDiagnostics?,
     sessionHistory: List<GameSessionRecord>,
@@ -78,6 +82,16 @@ internal fun LibraryScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     val libraryStateHolder = rememberLibraryUiStateHolder()
     val libraryUiState = libraryStateHolder.state
+    val connectedAccounts by connectedAccountsRepository.accountsFlow()
+        .collectAsStateWithLifecycle(initialValue = emptyList())
+    val activeStoreAccountId by connectedAccountsRepository.activeAccountIdFlow()
+        .collectAsStateWithLifecycle(initialValue = null)
+    val connectionSummary = UnifiedLibraryConnectionSummaryFactory.create(
+        accounts = connectedAccounts,
+        activeAccountId = activeStoreAccountId,
+        cachedStoreGames = allStoreGames,
+        nowMillis = System.currentTimeMillis()
+    )
 
     LaunchedEffect(context, libraryUiState.refreshToken, manualGamePackages) {
         val discovery = withContext(Dispatchers.IO) {
@@ -516,6 +530,8 @@ internal fun LibraryScreen(
                 cachedStoreGames = storeGames,
                 favoritePackages = favoriteGames,
                 recentPackages = recentGamePackages,
+                steamConnectionStatus = connectionSummary.steam,
+                epicConnectionStatus = connectionSummary.epic,
                 query = libraryUiState.query,
                 localFilter = libraryUiState.localFilter
             )

@@ -39,6 +39,8 @@ internal fun UnifiedStoreLibrarySection(
     cachedStoreGames: List<StoreLibraryGame>,
     favoritePackages: Set<String>,
     recentPackages: List<String>,
+    steamConnectionStatus: String,
+    epicConnectionStatus: String,
     query: String,
     localFilter: LibraryLocalFilter
 ) {
@@ -88,7 +90,7 @@ internal fun UnifiedStoreLibrarySection(
                 style = MaterialTheme.typography.titleMedium
             )
             Text(
-                "Instalados + Steam + Epic · datos de tiendas en caché, sesiones no verificadas",
+                "Instalados + Steam + Epic · metadatos de tiendas en caché",
                 style = MaterialTheme.typography.bodySmall
             )
             Text(
@@ -96,9 +98,11 @@ internal fun UnifiedStoreLibrarySection(
                 style = MaterialTheme.typography.labelSmall
             )
             Text(
-                "Epic: $epicCachedCount en caché · sesión no verificada",
+                "Epic: $epicCachedCount juegos visibles en caché",
                 style = MaterialTheme.typography.labelSmall
             )
+            Text(steamConnectionStatus, style = MaterialTheme.typography.bodySmall)
+            Text(epicConnectionStatus, style = MaterialTheme.typography.bodySmall)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(
                     listOf(
