@@ -352,6 +352,31 @@ def _multiline_expression_continuation_lines(
         if not stripped:
             continue
         following = _next_nonblank(source_lines, index)
+        previous = _previous_nonblank(source_lines, index)
+        if (
+            previous.endswith("+")
+            and re.fullmatch(
+                r'"(?:[^"\\]|\\.)*"\s*\+\s*'
+                r'[A-Za-z_][A-Za-z0-9_.]*(?:\s*\+\s*)?',
+                stripped,
+            )
+        ):
+            # Continued string-literal operands have no independent JVM instruction;
+            # the enclosing concatenation/call remains executable and is still gated.
+            structural.add(index + 1)
+            continue
+        if (
+            previous.endswith(("(", "="))
+            and re.fullmatch(
+                r'[A-Za-z_][A-Za-z0-9_.]*\s*\+\s*"(?:[^"\\]|\\.)*"\s*\+\s*',
+                stripped,
+            )
+        ):
+            # Kotlin maps the first qualified-name/string operand of a multiline
+            # call or assignment to the surrounding expression's neighboring line.
+            # Mapped counters and the enclosing call remain subject to the gate.
+            structural.add(index + 1)
+            continue
         if stripped.startswith(".") and re.fullmatch(
             r"\.[A-Za-z_][A-Za-z0-9_]*(?:\([^)]*\))?,?",
             stripped,

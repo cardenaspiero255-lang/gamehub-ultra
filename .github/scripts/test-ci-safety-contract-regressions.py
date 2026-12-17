@@ -14,6 +14,12 @@ COVERAGE_POST = ROOT / ".github/workflows/coverage-post-processing.yml"
 SHADOW_METRICS = ROOT / ".github/workflows/ci-metrics-shadow.yml"
 CHECKER = ROOT / ".github/scripts/check-ci-safety-contract.py"
 CONTRACT = ROOT / ".github/scripts/test-ci-safety-contract.sh"
+DEVICE_BUILD_SCRIPT = ROOT / ".github/scripts/run_device_validation_build.py"
+DEVICE_VALIDATE_SCRIPT = ROOT / ".github/scripts/validate_device_validation_shard.sh"
+RELEASE_GUARD_SCRIPT = ROOT / ".github/scripts/verify_release_research_configuration.py"
+PATCH_RUNNER_SCRIPT = ROOT / ".github/scripts/run_local_patch_coverage.py"
+SETTINGS = ROOT / "settings.gradle.kts"
+APP_GRADLE = ROOT / "app/build.gradle.kts"
 
 
 def run_contract(root: Path) -> subprocess.CompletedProcess[str]:
@@ -34,6 +40,68 @@ def current_contract_must_pass() -> None:
             "Current optimized workflows must satisfy the CI contract.\n"
             f"--- contract output ---\n{result.stdout}"
         )
+
+
+def robolectric_mirror_contract_cases() -> None:
+    """Require the rate-limit mitigation for both Robolectric download paths."""
+    settings = SETTINGS.read_text(encoding="utf-8")
+    app_gradle = APP_GRADLE.read_text(encoding="utf-8")
+    mirror_url = "https://maven-central.storage-download.googleapis.com/maven2/"
+
+    resolution = settings.split("dependencyResolutionManagement", 1)[1]
+    repositories = resolution.split("repositories {", 1)[1].split("\n    }", 1)[0]
+    mirror_index = repositories.find('maven("' + mirror_url + '")')
+    central_index = repositories.find("mavenCentral()")
+    if mirror_index < 0 or central_index < 0 or mirror_index > central_index:
+        raise SystemExit("Robolectric Maven mirror must precede Maven Central for Gradle dependencies")
+    mirror_block = repositories[mirror_index:central_index]
+    if 'includeGroup("org.robolectric")' not in mirror_block:
+        raise SystemExit("Robolectric mirror must be content-filtered to org.robolectric")
+    required_mirror_groups = (
+        "org.robolectric",
+        "org.jetbrains.kotlin",
+        "org.jetbrains.kotlinx",
+        "org.mockito",
+        "junit",
+        "org.bouncycastle",
+        "net.bytebuddy",
+        "com.google.guava",
+        "org.hamcrest",
+        "org.jspecify",
+        "com.google.auto.value",
+        "org.ow2",
+        "org.ow2.asm",
+        "org.conscrypt",
+        "org.yaml",
+        "com.google.testparameterinjector",
+        "org.objenesis",
+        "com.squareup",
+        "com.google.code.findbugs",
+        "com.almworks.sqlite4java",
+        "com.ibm.icu",
+        "com.google.errorprone",
+        "com.google.j2objc",
+    )
+    missing_groups = [
+        group for group in required_mirror_groups
+        if f'includeGroup("{group}")' not in mirror_block
+    ]
+    if missing_groups:
+        raise SystemExit(
+            "Google Maven Central mirror is missing required test dependency groups: "
+            + ", ".join(missing_groups)
+        )
+
+    runtime_url = app_gradle.find('"robolectric.dependency.repo.url"')
+    runtime_id = app_gradle.find('"robolectric.dependency.repo.id"')
+    if runtime_url < 0 or runtime_id < 0:
+        raise SystemExit("Robolectric runtime repository properties are missing")
+    runtime_config = app_gradle[runtime_url:runtime_id]
+    if mirror_url not in runtime_config:
+        raise SystemExit("Robolectric runtime downloads must use the Google Maven Central mirror")
+    if '"googleMavenCentral"' not in app_gradle[runtime_id:runtime_id + 120]:
+        raise SystemExit("Robolectric runtime repository ID must identify the configured mirror")
+    print("Robolectric mirror configured for Gradle artifacts and runtime SDK downloads.")
 
 
 
@@ -73,6 +141,23 @@ case "$MOCK_CASE" in
     echo "Received status code 429 from server: Too Many Requests" >&2
     exit 42
     ;;
+  java429)
+    if [ "$attempt" -eq 1 ]; then
+      echo "java.io.IOException: Server returned HTTP response code: 429 for URL: https://repo.maven.apache.org/maven2/org/robolectric/android-all-instrumented/14-robolectric-10818077-i7/android-all-instrumented-14-robolectric-10818077-i7.jar" >&2
+      exit 42
+    fi
+    ;;
+  mirrorJava429)
+    if [ "$attempt" -eq 1 ]; then
+      echo "java.io.IOException: Server returned HTTP response code: 429 for URL: https://maven-central.storage-download.googleapis.com/maven2/org/robolectric/android-all-instrumented/14-robolectric-10818077-i7/android-all-instrumented-14-robolectric-10818077-i7.jar" >&2
+      exit 42
+    fi
+    ;;
+  mirrorAlways429)
+    echo "Could not get resource 'https://maven-central.storage-download.googleapis.com/maven2/org/robolectric/nativeruntime-dist-compat/1.0.19/nativeruntime-dist-compat-1.0.19.jar'." >&2
+    echo "Received status code 429 from server: Too Many Requests" >&2
+    exit 42
+    ;;
   buildfailure)
     echo "Compilation failed" >&2
     exit 24
@@ -94,6 +179,9 @@ printf '%s\n' "$*" >> "$MOCK_SLEEP_CALLS"
 '''
     for scenario, expected_status, expected_attempts, expected_sleeps in (
         ("transient", 0, 2, 1),
+        ("java429", 0, 2, 1),
+        ("mirrorJava429", 0, 2, 1),
+        ("mirrorAlways429", 42, 3, 2),
         ("always429", 42, 3, 2),
         ("buildfailure", 24, 1, 0),
         ("other429", 19, 1, 0),
@@ -187,6 +275,30 @@ case "$MOCK_CASE" in
       exit 42
     fi
     ;;
+  mirrorTransient429)
+    if [ "$attempt" -eq 1 ]; then
+      echo "Could not get resource 'https://maven-central.storage-download.googleapis.com/maven2/org/robolectric/nativeruntime-dist-compat/1.0.19/nativeruntime-dist-compat-1.0.19.jar'." >&2
+      echo "Received status code 429 from server: Too Many Requests" >&2
+      exit 42
+    fi
+    ;;
+  java429)
+    if [ "$attempt" -eq 1 ]; then
+      echo "java.io.IOException: Server returned HTTP response code: 429 for URL: https://repo.maven.apache.org/maven2/org/robolectric/android-all-instrumented/14-robolectric-10818077-i7/android-all-instrumented-14-robolectric-10818077-i7.jar" >&2
+      exit 42
+    fi
+    ;;
+  mirrorJava429)
+    if [ "$attempt" -eq 1 ]; then
+      echo "java.io.IOException: Server returned HTTP response code: 429 for URL: https://maven-central.storage-download.googleapis.com/maven2/org/robolectric/android-all-instrumented/14-robolectric-10818077-i7/android-all-instrumented-14-robolectric-10818077-i7.jar" >&2
+      exit 42
+    fi
+    ;;
+  unrelated429)
+    echo "Could not get resource 'https://unrelated.example/artifact'." >&2
+    echo "Received status code 429 from server: Too Many Requests" >&2
+    exit 19
+    ;;
   always_missing)
     echo "Could not find org.robolectric:robolectric:4.17." >&2
     exit 36
@@ -213,9 +325,13 @@ printf '%s\n' "$*" >> "$MOCK_SLEEP_CALLS"
         ("missing_robolectric", 0, 2, 1),
         ("missing_mockito", 0, 2, 1),
         ("transient429", 0, 2, 1),
+        ("mirrorTransient429", 0, 2, 1),
+        ("java429", 0, 2, 1),
+        ("mirrorJava429", 0, 2, 1),
         ("always_missing", 36, 3, 2),
         ("build_failure", 24, 1, 0),
         ("unrelated_missing", 19, 1, 0),
+        ("unrelated429", 19, 1, 0),
     ):
         with tempfile.TemporaryDirectory(prefix="gamehub-android-dep-retry-") as raw:
             root = Path(raw)
@@ -275,6 +391,7 @@ def reject_mutation(
     smoke_replace: tuple[str, str] | None = None,
     coverage_replace: tuple[str, str] | None = None,
     post_replace: tuple[str, str] | None = None,
+    script_replace: dict[str, tuple[str, str]] | None = None,
 ) -> None:
     with tempfile.TemporaryDirectory(prefix="gamehub-ci-contract-") as raw:
         temp = Path(raw)
@@ -343,6 +460,15 @@ def reject_mutation(
             CONTRACT,
             temp / ".github/scripts/test-ci-safety-contract.sh",
         )
+        for source in (DEVICE_BUILD_SCRIPT, DEVICE_VALIDATE_SCRIPT, RELEASE_GUARD_SCRIPT, PATCH_RUNNER_SCRIPT):
+            shutil.copy2(source, temp / ".github/scripts" / source.name)
+        for relative, replacement in (script_replace or {}).items():
+            target = temp / relative
+            content = target.read_text(encoding="utf-8")
+            old, new = replacement
+            if old not in content:
+                raise SystemExit(f"Fixture drift for {label}: script needle missing: {relative}")
+            target.write_text(content.replace(old, new, 1), encoding="utf-8")
 
         result = run_contract(temp)
         if result.returncode == 0:
@@ -353,6 +479,7 @@ def reject_mutation(
 
 def main() -> None:
     current_contract_must_pass()
+    robolectric_mirror_contract_cases()
     coverage_retry_behavior_cases()
     android_dependency_retry_behavior_cases()
 
@@ -409,65 +536,82 @@ def main() -> None:
     )
     reject_mutation(
         "release update validation removed",
-        android_replace=(
-            '              adb install -r "$APK"\n',
-            "",
-        ),
+        script_replace={
+            ".github/scripts/validate_device_validation_shard.sh": (
+                'adb install -r "$APK"',
+                'echo "skip release update validation"',
+            ),
+        },
     )
     reject_mutation(
         "UI instrumentation removed",
-        android_replace=(
-            "              gradle :app:connectedDebugAndroidTest \\\n",
-            "              echo connectedDebugAndroidTest \\\n",
-        ),
+        script_replace={
+            ".github/scripts/validate_device_validation_shard.sh": (
+                ":app:connectedDebugAndroidTest",
+                ":app:fakeConnectedDebugAndroidTest",
+            ),
+        },
     )
     reject_mutation(
         "baseline rule disabled",
-        android_replace=(
-            '                  RULE="BaselineProfile"\n',
-            '                  RULE="DisabledBaseline"\n',
-        ),
+        script_replace={
+            ".github/scripts/validate_device_validation_shard.sh": (
+                'RULE="BaselineProfile"',
+                'RULE="DisabledBaseline"',
+            ),
+        },
     )
     reject_mutation(
         "macrobenchmark rule disabled",
-        android_replace=(
-            '                  RULE="Macrobenchmark"\n',
-            '                  RULE="DisabledMacro"\n',
-        ),
+        script_replace={
+            ".github/scripts/validate_device_validation_shard.sh": (
+                'RULE="Macrobenchmark"',
+                'RULE="DisabledMacro"',
+            ),
+        },
     )
     reject_mutation(
         "packed startup macro removed",
-        android_replace=(
-            "              LOGICAL_SHARDS=(\"$VALIDATION_SHARD\")\n",
-            "              LOGICAL_SHARDS=()\n",
-        ),
+        script_replace={
+            ".github/scripts/validate_device_validation_shard.sh": (
+                'LOGICAL_SHARDS=("$VALIDATION_SHARD")',
+                "LOGICAL_SHARDS=()",
+            ),
+        },
     )
     reject_mutation(
         "packed settings macro removed",
-        android_replace=(
-            "                    macro-settings) EXPECTED_METHOD=\"navigationToSettings\" ;;",
-            "                    macro-settings) EXPECTED_METHOD=\"navigationToLibrary\" ;;",
-        ),
+        script_replace={
+            ".github/scripts/validate_device_validation_shard.sh": (
+                'macro-settings) EXPECTED_METHOD="navigationToSettings"',
+                'macro-settings) EXPECTED_METHOD="navigationToLibrary"',
+            ),
+        },
     )
     reject_mutation(
         "benchmark skipped-test failure removed",
-        android_replace=(
-            '              raise SystemExit(f"Required performance tests were skipped: {skipped}")\n',
-            "              print(skipped)\n",
-        ),
+        script_replace={
+            ".github/scripts/validate_device_validation_shard.sh": (
+                'raise SystemExit(f"Required performance tests were skipped: {skipped}")',
+                "print(skipped)",
+            ),
+        },
     )
     reject_mutation(
         "release research-key whitespace guard weakened",
         android_replace=(
-            '          research_key_compact="${SUPABASE_PUBLISHABLE_KEY//[[:space:]]/}"\n',
-            '          research_key_compact="${SUPABASE_PUBLISHABLE_KEY:-}"\n',
+            "        run: python3 .github/scripts/verify_release_research_configuration.py",
+            "        run: echo skip release research guard",
         ),
     )
     reject_mutation(
         "release APK artifact research guard removed",
         android_replace=(
-            "        if: matrix.shard == 'release-apk' && env.RESEARCH_RELEASE_READY == 'true'\n",
-            "        if: matrix.shard == 'release-apk'\n",
+            "      - name: Verify release research configuration\n"
+            "        if: matrix.shard == 'release-apk' && (github.event_name != 'pull_request' || (github.actor != 'dependabot[bot]' && github.event.pull_request.head.repo.full_name == github.repository))\n",
+            "      - name: Verify release research configuration\n"
+            "        continue-on-error: true\n"
+            "        if: matrix.shard == 'release-apk' && (github.event_name != 'pull_request' || (github.actor != 'dependabot[bot]' && github.event.pull_request.head.repo.full_name == github.repository))\n",
         ),
     )
     reject_mutation(
@@ -480,22 +624,22 @@ def main() -> None:
     reject_mutation(
         "device fan-in no longer blocks on all shards",
         android_replace=(
-            '          test "${{ needs.device-validation-shard.result }}" = "success"\n',
-            "",
+            "        if: needs.device-validation-shard.result != 'success'\n",
+            "        if: false\n",
         ),
     )
     reject_mutation(
         "build fan-in loses release bundle result",
         android_replace=(
-            '          test "${{ needs.release-bundle.result }}" = "success"\n',
-            "",
+            "needs.release-bundle.result != 'success'",
+            "needs.quality.result != 'success'",
         ),
     )
     reject_mutation(
         "debug artifact current-run binding removed",
         android_replace=(
-            "          run-id: ${{ github.run_id }}\n",
-            "          run-id: 1\n",
+            "          name: gamehub-ultra-debug\n          path: ${{ runner.temp }}/phase3-debug-reuse\n",
+            "          name: gamehub-ultra-debug\n          run-id: 1\n          path: ${{ runner.temp }}/debug-artifact\n",
         ),
     )
     reject_mutation(
@@ -622,8 +766,8 @@ def main() -> None:
     reject_mutation(
         "coverage patch threshold weakened",
         coverage_replace=(
-            "            --min-patch-line 90\n",
-            "            --min-patch-line 50\n",
+            "--min-patch-line 90",
+            "--min-patch-line 50",
         ),
     )
     reject_mutation(
@@ -657,17 +801,21 @@ def main() -> None:
     )
     reject_mutation(
         "startup benchmark method mapped to library",
-        android_replace=(
-            "                    macro-startup) EXPECTED_METHOD=\"coldStartup\" ;;",
-            "                    macro-startup) EXPECTED_METHOD=\"navigationToLibrary\" ;;",
-        ),
+        script_replace={
+            ".github/scripts/validate_device_validation_shard.sh": (
+                'macro-startup) EXPECTED_METHOD="coldStartup"',
+                'macro-startup) EXPECTED_METHOD="navigationToLibrary"',
+            ),
+        },
     )
     reject_mutation(
         "library benchmark method mapped to settings",
-        android_replace=(
-            "                    macro-library) EXPECTED_METHOD=\"navigationToLibrary\" ;;",
-            "                    macro-library) EXPECTED_METHOD=\"navigationToSettings\" ;;",
-        ),
+        script_replace={
+            ".github/scripts/validate_device_validation_shard.sh": (
+                'macro-library) EXPECTED_METHOD="navigationToLibrary"',
+                'macro-library) EXPECTED_METHOD="navigationToSettings"',
+            ),
+        },
     )
 
     print(

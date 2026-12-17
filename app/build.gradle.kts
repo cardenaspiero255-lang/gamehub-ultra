@@ -10,9 +10,26 @@ import org.gradle.testing.jacoco.plugins.JacocoTaskExtension
 import org.gradle.testing.jacoco.tasks.JacocoReport
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
+// Supabase Edge Function endpoint doubles as the native WebView OAuth callback.
+val defaultEpicOAuthRedirectUri =
+    "https://upkmszocqiqslrxuxevx.supabase.co/functions/v1/epic-oauth-exchange"
+
 val epicAuthBackendUrl = providers.environmentVariable("EPIC_AUTH_BACKEND_URL")
     .orElse(providers.gradleProperty("EPIC_AUTH_BACKEND_URL"))
+    .map { it.ifBlank { defaultEpicOAuthRedirectUri } }
+    .orElse(defaultEpicOAuthRedirectUri)
+    .get()
+
+// Non-secret values registered in the Epic Developer Portal; never ship a client secret.
+val epicOAuthClientId = providers.environmentVariable("EPIC_OAUTH_CLIENT_ID")
+    .orElse(providers.gradleProperty("EPIC_OAUTH_CLIENT_ID"))
     .orElse("")
+    .get()
+// The same literal is registered in Epic and stored as EPIC_REDIRECT_URI in Supabase.
+val epicOAuthRedirectUri = providers.environmentVariable("EPIC_OAUTH_REDIRECT_URI")
+    .orElse(providers.gradleProperty("EPIC_OAUTH_REDIRECT_URI"))
+    .map { it.ifBlank { defaultEpicOAuthRedirectUri } }
+    .orElse(defaultEpicOAuthRedirectUri)
     .get()
 
 val supabaseUrl = providers.environmentVariable("SUPABASE_URL")
@@ -105,6 +122,16 @@ android {
         )
         buildConfigField(
             "String",
+            "EPIC_OAUTH_CLIENT_ID",
+            quotedBuildConfig(epicOAuthClientId)
+        )
+        buildConfigField(
+            "String",
+            "EPIC_OAUTH_REDIRECT_URI",
+            quotedBuildConfig(epicOAuthRedirectUri)
+        )
+        buildConfigField(
+            "String",
             "SUPABASE_URL",
             quotedBuildConfig(supabaseUrl)
         )
@@ -182,14 +209,18 @@ android {
 
     testOptions {
         unitTests.isIncludeAndroidResources = true
-        // Robolectric's runtime SDK jars are fetched outside Gradle's dependency cache.
-        // Use Maven Central's canonical endpoint instead of the legacy repo1 hostname.
+        // Robolectric downloads runtime SDK jars outside Gradle's dependency cache.
+        // Use Google's Maven Central mirror to avoid per-IP Central throttling in CI.
         unitTests.all {
             it.systemProperty(
                 "robolectric.dependency.repo.url",
-                "https://repo.maven.apache.org/maven2"
+                "https://maven-central.storage-download.googleapis.com/maven2/"
             )
-            it.systemProperty("robolectric.dependency.repo.id", "mavenCentral")
+            it.systemProperty("robolectric.dependency.repo.id", "googleMavenCentral")
+            it.systemProperty(
+                "gamehub.test.epicAuthBackendUrl",
+                "https://auth.example.invalid"
+            )
         }
     }
 }

@@ -1,5 +1,11 @@
-# GitHub supplies an HMAC signature instead of a Supabase JWT.
-# This exception applies ONLY to the independently authenticated CAR webhook.
+# These are the only reviewed verify_jwt=false exceptions: the HMAC-authenticated CAR webhook
+# and the Epic OAuth one-time state/code exchange guarded by a server-side single-use state record.
 [functions.car-autopilot]
 verify_jwt = false
 entrypoint = "./functions/car-autopilot/index.mjs"
+
+# Native GameHub client redeems a one-time Epic authorization code; client secrets
+# remain in Supabase Edge Function secrets and tokens are never returned to Android.
+[functions.epic-oauth-exchange]
+verify_jwt = false
+entrypoint = "./functions/epic-oauth-exchange/index.ts"

@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
+import subprocess
 import sys
 import unittest
+from unittest.mock import patch
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -10,6 +12,7 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR))
 
 import local_patch_coverage as gate
+import run_local_patch_coverage as runner
 
 
 class LocalPatchCoverageTest(unittest.TestCase):
@@ -712,6 +715,30 @@ val key = prefix +
         )
         self.assertEqual(stats.unmapped_files, ())
 
+    def test_epic_state_encoding_call_without_jacoco_counter_is_unmapped(self) -> None:
+        report = ET.fromstring(
+            '<report><package name="com/example/store"><sourcefile name="StoreConnectionActivity.kt">'
+            '<line nr="1" mi="0" ci="1"/>'
+            '</sourcefile></package></report>'
+        )
+        path = "app/src/main/java/com/example/store/StoreConnectionActivity.kt"
+        source = """webView.loadUrl(
+    EpicConstants.EPIC_WEB_ORIGIN + "/id/login" +
+        "?redirectUrl=" + redirect +
+        "&state=" + Uri.encode(state)
+)
+"""
+        stats = gate.calculate_patch_line_coverage(
+            report,
+            {path: {1, 2, 3, 4, 5}},
+            {path: source},
+        )
+        self.assertEqual(
+            stats.unmapped_files,
+            (f"{path}:4",),
+            "Uri.encode(state) is executable and must remain subject to patch coverage",
+        )
+
     def test_threshold_is_blocking_below_minimum(self) -> None:
         stats = gate.PatchCoverage(executable=10, covered=8)
         self.assertFalse(gate.meets_threshold(stats, 90.0))
@@ -754,6 +781,58 @@ val decision = evaluateVendor()
         stats = gate.PatchCoverage(executable=0, covered=0)
         self.assertTrue(gate.meets_threshold(stats, 90.0))
 
+
+class CoverageRunnerRevisionTests(unittest.TestCase):
+    def test_explicit_patch_revisions_are_preserved(self):
+        with patch("run_local_patch_coverage.subprocess.run") as run:
+            base, head = runner.resolve_revisions({
+                "PATCH_BASE_SHA": "a" * 40,
+                "PATCH_HEAD_SHA": "b" * 40,
+            })
+        self.assertEqual(base, "a" * 40)
+        self.assertEqual(head, "b" * 40)
+        run.assert_not_called()
+
+    def test_missing_or_zero_base_resolves_from_head_parent(self):
+        completed = subprocess.CompletedProcess(
+            args=["git", "rev-parse", "b" * 40 + "^"],
+            returncode=0,
+            stdout="c" * 40 + "\n",
+            stderr="",
+        )
+        with patch(
+            "run_local_patch_coverage.subprocess.run",
+            return_value=completed,
+        ) as run:
+            base, head = runner.resolve_revisions({
+                "PATCH_BASE_SHA": "0" * 40,
+                "PATCH_HEAD_SHA": "b" * 40,
+            })
+        self.assertEqual(base, "c" * 40)
+        self.assertEqual(head, "b" * 40)
+        run.assert_called_once()
+
+    def test_missing_head_fails_closed(self):
+        with self.assertRaises(ValueError):
+            runner.resolve_revisions({"PATCH_BASE_SHA": "a" * 40})
+
+
+
+
+class CoverageWorkflowRevisionContractTests(unittest.TestCase):
+    def test_pull_request_coverage_builds_and_measures_exact_head_sha(self):
+        workflow = (
+            Path(__file__).resolve().parents[1] / "workflows" / "coverage.yml"
+        ).read_text(encoding="utf-8")
+        checkout_steps = workflow.split("- name: Checkout")[1:]
+        self.assertEqual(len(checkout_steps), 2)
+        for checkout in checkout_steps:
+            step = checkout.split("\n      - name:", 1)[0]
+            self.assertNotIn("ref: ${{ github.event.pull_request.head.sha", step)
+        self.assertIn(
+            "PATCH_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}",
+            workflow,
+        )
 
 if __name__ == "__main__":
     unittest.main()

@@ -30,11 +30,13 @@ jobs:
         with:
           deno-version: v2.1.x
 
-      - name: Check provider test formatting
-        run: deno fmt --check supabase/functions/ultra-research/research_test.ts
+      - name: Check Edge Function formatting
+        run: deno fmt --check supabase/functions/ultra-research/research_test.ts supabase/functions/epic-oauth-exchange
 
-      - name: Lint provider tests
-        run: deno lint supabase/functions/ultra-research/research_test.ts
+      - name: Lint Edge Functions
+        run: deno lint supabase/functions/ultra-research/research_test.ts supabase/functions/epic-oauth-exchange
 
-      - name: Test Edge Function
-        run: deno test supabase/functions/ultra-research/research_test.ts
+      - name: Test Edge Functions
+        run: |
+          deno test supabase/functions/ultra-research/research_test.ts
+          deno test supabase/functions/epic-oauth-exchange/handler_test.ts
