@@ -70,6 +70,38 @@ internal object EpicIntegrationPolicy {
     }
 
     /**
+     * Recognizes an OAuth denial only at the exact registered callback and with the
+     * state generated for this authorization attempt. Invalid/ambiguous callbacks
+     * remain untrusted and must not terminate the active flow.
+     */
+    fun isAuthorizationError(
+        callbackUrl: String,
+        expectedState: String?,
+        registeredRedirect: String
+    ): Boolean {
+        if (expectedState == null || !oauthState.matches(expectedState)) return false
+        if (!matchesRegisteredRedirect(callbackUrl, registeredRedirect)) return false
+        val uri = runCatching { URI(callbackUrl) }.getOrNull() ?: return false
+        if (uri.rawFragment != null) return false
+        val rawQuery = uri.rawQuery ?: return false
+        val params = runCatching {
+            rawQuery.split('&').map { entry ->
+                val separator = entry.indexOf('=')
+                require(separator > 0) { "Malformed OAuth callback query" }
+                URLDecoder.decode(entry.substring(0, separator), "UTF-8") to
+                    URLDecoder.decode(entry.substring(separator + 1), "UTF-8")
+            }
+        }.getOrNull() ?: return false
+        val states = params.filter { it.first == "state" }
+        val errors = params.filter { it.first == "error" }
+        return states.size == 1 && states.single().second == expectedState &&
+            errors.size == 1 && errors.single().second.let { error ->
+                error.isNotBlank() && error.length <= 128 &&
+                    error.none { it.isWhitespace() || it.isISOControl() }
+            }
+    }
+
+    /**
      * Never read authorization codes from arbitrary web page bodies or cookies.
      * Reject ambiguous, repeated or unbound state/code parameters.
      */
