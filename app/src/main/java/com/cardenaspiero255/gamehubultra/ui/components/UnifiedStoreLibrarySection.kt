@@ -19,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.cardenaspiero255.gamehubultra.GameInfo
 import com.cardenaspiero255.gamehubultra.data.StoreLibraryGame
@@ -113,6 +114,7 @@ internal fun UnifiedStoreLibrarySection(
                     )
                 ) { (sourceId, label) ->
                     FilterChip(
+                        modifier = Modifier.testTag("unified-source-${sourceId.lowercase()}"),
                         selected = selectedSourceName == sourceId,
                         onClick = { selectedSourceName = sourceId },
                         label = { Text(label) }
