@@ -17,7 +17,7 @@ const requiredConditions = [
 ];
 const allowedExamples = [
   "app/src/main/java/com/cardenaspiero255/gamehubultra/feature/Feature.kt",
-  "app/src/test/java/com/cardenaspiero255/gamehubultra/FeatureTest.kt",
+  "app/src/test/java/com/cardenasp255/gamehubultra/FeatureTest.kt",
 ];
 const protectedExamples = [
   ".mergify.yml", ".github/workflows/android.yml", ".github/agents/carl.agent.md",
@@ -60,7 +60,11 @@ function violations(candidate) {
   if (Object.hasOwn(candidate, "merge_protections_settings") ||
       Object.hasOwn(candidate, "merge_protection_settings")) errors.push("implicit auto-merge settings forbidden");
   const rules = mergeRules(candidate);
-  if (rules.length !== 1) errors.push("exactly one merge rule required");
+  if (rules.length !== 2) errors.push("exactly two merge rules required");
+  const ordinary = rules.find(rule => rule.name === "Auto-merge ordinary non-CAR GameHub changes");
+  const car = rules.find(rule => rule.name === "Auto-merge only the active CAR in sequence");
+  if (!ordinary) errors.push("ordinary rule missing");
+  if (!car) errors.push("active CAR rule missing");
   for (const rule of rules) {
     if (!Array.isArray(rule.conditions)) { errors.push("conditions missing"); continue; }
     for (const condition of requiredConditions) {
@@ -75,7 +79,9 @@ function violations(candidate) {
       if (typeof condition !== "string") errors.push("non-string condition");
       else if (condition.startsWith("files ~= ")) errors.push("positive file selector forbidden");
       else if (/^(?:-?author\b|author-email\b)/.test(condition)) errors.push("author identity forbidden");
-      else if (/^label\b/i.test(condition)) errors.push("label-based authorization forbidden");
+      else if (/^label\b/i.test(condition) && ![
+        "label = car:active", "-label = car:blocked"
+      ].includes(condition)) errors.push("unapproved label condition");
     }
     for (const file of protectedExamples) {
       if (allowsFile(rule, file)) errors.push("protected path allowed: " + file);
@@ -84,30 +90,54 @@ function violations(candidate) {
       if (!allowsFile(rule, file)) errors.push("ordinary source blocked: " + file);
     }
   }
+  if (ordinary && !ordinary.conditions.includes("-title ~= ^CAR-")) {
+    errors.push("ordinary rule must exclude CAR titles");
+  }
+  if (car && (!car.conditions.includes("title ~= ^CAR-") ||
+      !car.conditions.includes("label = car:active") ||
+      !car.conditions.includes("-label = car:blocked"))) {
+    errors.push("CAR rule must require the active queue label and reject blocked CARs");
+  }
   return errors;
 }
 
-test("the live Mergify policy has one fail-closed squash rule", () => {
+test("the live Mergify policy has separate ordinary and active-CAR squash rules", () => {
   assert.deepEqual(violations(config), []);
 });
-test("all native GameHub gates are required on the current SHA", () => {
-  const rule = mergeRules(config)[0];
-  for (const check of requiredChecks) {
-    assert.ok(rule.conditions.includes("check-success = @github-actions/" + check));
+test("all native GameHub gates are required on the current SHA in both rules", () => {
+  for (const rule of mergeRules(config)) {
+    for (const check of requiredChecks) {
+      assert.ok(rule.conditions.includes("check-success = @github-actions/" + check));
+    }
   }
 });
 test("missing checks, pending checks, unresolved threads and requested changes fail closed", () => {
-  for (const condition of requiredConditions) {
-    const candidate = structuredClone(config);
-    candidate.pull_request_rules[0].conditions =
-      candidate.pull_request_rules[0].conditions.filter(item => item !== condition);
-    assert.notDeepEqual(violations(candidate), [], "accepted missing safeguard: " + condition);
+  for (const rule of mergeRules(config)) {
+    for (const condition of requiredConditions) {
+      const candidate = structuredClone(config);
+      const target = candidate.pull_request_rules.find(item => item.name === rule.name);
+      target.conditions = target.conditions.filter(item => item !== condition);
+      assert.notDeepEqual(violations(candidate), [], "accepted missing safeguard: " + rule.name + " / " + condition);
+    }
   }
 });
 test("privileged paths, account-isolation code and mixed changes are never eligible for Mergify", () => {
-  const rule = mergeRules(config)[0];
-  for (const file of protectedExamples) assert.equal(allowsFile(rule, file), false, file);
-  for (const file of allowedExamples) assert.equal(allowsFile(rule, file), true, file);
+  for (const rule of mergeRules(config)) {
+    for (const file of protectedExamples) assert.equal(allowsFile(rule, file), false, file);
+    for (const file of allowedExamples) assert.equal(allowsFile(rule, file), true, file);
+  }
+});
+test("CAR changes require the active queue label and blocked CARs cannot auto-merge", () => {
+  const car = mergeRules(config).find(rule => rule.name === "Auto-merge only the active CAR in sequence");
+  assert.ok(car.conditions.includes("title ~= ^CAR-"));
+  assert.ok(car.conditions.includes("label = car:active"));
+  assert.ok(car.conditions.includes("-label = car:blocked"));
+  for (const condition of ["title ~= ^CAR-", "label = car:active", "-label = car:blocked"]) {
+    const candidate = structuredClone(config);
+    const target = candidate.pull_request_rules.find(rule => rule.name === car.name);
+    target.conditions = target.conditions.filter(item => item !== condition);
+    assert.notDeepEqual(violations(candidate), [], "accepted missing CAR sequence gate: " + condition);
+  }
 });
 test("adversarial merge, queue, review, import and identity shortcuts are rejected", () => {
   const candidates = [
@@ -118,8 +148,13 @@ test("adversarial merge, queue, review, import and identity shortcuts are reject
     { pull_request_rules: [{ conditions: requiredConditions, actions: { merge: {} } }] },
     { pull_request_rules: [{ conditions: requiredConditions, actions: { merge: { method: "merge" } } }] },
     { pull_request_rules: [{ conditions: requiredConditions, actions: { merge: { method: "squash" }, review: {} } }] },
-    { pull_request_rules: [{ conditions: [...requiredConditions, "author = trusted-bot"], actions: { merge: { method: "squash" } } }] },
-    { pull_request_rules: [{ conditions: [...requiredConditions, "label = automerge:approved"], actions: { merge: { method: "squash" } } }] },
   ];
   for (const candidate of candidates) assert.notDeepEqual(violations(candidate), []);
+  const unauthorizedLabel = structuredClone(config);
+  unauthorizedLabel.pull_request_rules.find(rule => rule.name === "Auto-merge only the active CAR in sequence")
+    .conditions.push("label = automerge:approved");
+  assert.notDeepEqual(violations(unauthorizedLabel), []);
+  const authorShortcut = structuredClone(config);
+  authorShortcut.pull_request_rules[0].conditions.push("author = trusted-bot");
+  assert.notDeepEqual(violations(authorShortcut), []);
 });
