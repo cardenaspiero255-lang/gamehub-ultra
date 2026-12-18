@@ -13,7 +13,7 @@ Ambas reglas exigen:
 - cero checks fallidos, pendientes, obsoletos, cancelados o agotados por timeout;
 - los tres checks nativos de GameHub en éxito: `build`, `coverage` y `quality`.
 
-La regla ordinaria excluye los títulos `CAR-`; la regla CAR exige expresamente la etiqueta `car:active` y rechaza `car:blocked`. Así, un CAR futuro no se auto-fusiona solo por pasar CI si todavía no le corresponde su turno. El propietario mantiene un único CAR activo y bloquea los sucesores hasta que el anterior esté integrado en `main`.
+La regla ordinaria excluye los títulos `CAR-`; la regla CAR exige expresamente la etiqueta `car:active` y rechaza `car:blocked`. Así, un CAR futuro no se auto-fusiona solo por pasar CI si todavía no le corresponde su turno. El propietario mantiene un único CAR activo y bloquea los sucesores hasta que el anterior esté integrado en `main`. El agente copia `car:active` del issue al PR; si no puede hacerlo, deja el PR en draft. La etiqueta de secuencia no sustituye la verificación de los gates.
 
 No se utiliza ningún check, workflow, motor, reviewer ni herramienta de Ultra Sentinel. No se acepta `extends` externo, identidad del autor como autorización ni aprobaciones simuladas. La etiqueta CAR no sustituye los gates ni las protecciones de rama.
 

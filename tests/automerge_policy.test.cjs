@@ -20,7 +20,7 @@ const allowedExamples = [
   "app/src/test/java/com/cardenaspiero255/gamehubultra/FeatureTest.kt",
 ];
 const protectedExamples = [
-  ".mergify.yml", ".github/workflows/android.yml", ".github/agents/carl.agent.md",
+  ".mergify.yml", ".github/workflows/android.yml", ".github/agents/carl.agent.md", ".github/agents/gamehub-car-engineer.agent.md",
   ".githooks/pre-commit", "supabase/functions/car-autopilot/index.ts",
   "control-center/api/github.js", "scripts/release.sh", "tools/release.py",
   "gradlew", "gradlew.bat", "gradle/libs.versions.toml",
@@ -157,4 +157,16 @@ test("adversarial merge, queue, review, import and identity shortcuts are reject
   const authorShortcut = structuredClone(config);
   authorShortcut.pull_request_rules[0].conditions.push("author = trusted-bot");
   assert.notDeepEqual(violations(authorShortcut), []);
+});
+
+const carAgentInstructions = fs.readFileSync(
+  path.resolve(".github/agents/gamehub-car-engineer.agent.md"), "utf8"
+);
+test("the CAR agent follows the active queue and does not rely on legacy reviewers or label bypasses", () => {
+  assert.match(carAgentInstructions, /car:active/);
+  assert.match(carAgentInstructions, /car:blocked/);
+  assert.match(carAgentInstructions, /Fixes #N/);
+  assert.match(carAgentInstructions, /coverage.*90/);
+  assert.match(carAgentInstructions, /Do not merge|No tienes autoridad para fusionar/i);
+  assert.doesNotMatch(carAgentInstructions, /Ultra Sentinel|pull_request_rules:\s*\[\]|automerge:approved/i);
 });
