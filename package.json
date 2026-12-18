@@ -1,18 +1,13 @@
 {
-  "name": "gamehub-ultra-sentinel-security",
+  "name": "gamehub-ultra-ci-tests",
   "version": "1.0.0",
   "private": true,
-  "description": "Bounded, schema-validated YAML review for untrusted GitHub Actions workflows",
+  "description": "Minimal dependencies for repository CI policy regression tests",
   "engines": {
     "node": ">=22"
   },
-  "scripts": {
-    "test:sentinel": "node --test .github/scripts/ultra_sentinel_*.test.cjs",
-    "test:yaml": "node --test .github/scripts/ultra_sentinel_yaml_ast.test.cjs"
-  },
+  "scripts": {},
   "dependencies": {
-    "acorn": "8.14.1",
-    "eslint-scope": "8.4.0",
     "js-yaml": "4.3.2"
   }
 }
