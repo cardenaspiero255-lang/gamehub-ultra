@@ -5,6 +5,7 @@ pull_request_rules:
   - name: Auto-merge ordinary non-CAR GameHub changes
     conditions:
       - "base = main"
+      - "#commits-behind = 0"
       - "-draft"
       - "-conflict"
       - "-from-fork"
@@ -18,7 +19,9 @@ pull_request_rules:
       - "check-success = @github-actions/build"
       - "check-success = @github-actions/coverage"
       - "check-success = @github-actions/quality"
-      - "-title ~= ^CAR-"
+      - "-title ~= CAR-"
+      - "-title ~= ^JAR-"
+      - "-head ~= ^feature/jarvis"
       - "-files ~= ^\\.github/"
       - "-files ~= ^\\.githooks/"
       - "-files ~= ^\\.mergify\\.yml$"

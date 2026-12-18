@@ -8,7 +8,7 @@ const yaml = require("js-yaml");
 const config = yaml.load(fs.readFileSync(path.resolve(".mergify.yml"), "utf8"));
 const requiredChecks = ["build", "coverage", "quality"];
 const requiredConditions = [
-  "base = main", "-draft", "-conflict", "-from-fork",
+  "base = main", "#commits-behind = 0", "-draft", "-conflict", "-from-fork",
   "#review-threads-unresolved = 0",
   "#changes-requested-reviews-by = 0",
   "#check-failure = 0", "#check-pending = 0", "#check-stale = 0",
@@ -90,8 +90,10 @@ function violations(candidate) {
       if (!allowsFile(rule, file)) errors.push("ordinary source blocked: " + file);
     }
   }
-  if (ordinary && !ordinary.conditions.includes("-title ~= ^CAR-")) {
-    errors.push("ordinary rule must exclude CAR titles");
+  if (ordinary && !ordinary.conditions.includes("-title ~= CAR-") &&
+      ordinary.conditions.includes("-title ~= ^JAR-") &&
+      ordinary.conditions.includes("-head ~= ^feature/jarvis")) {
+    errors.push("ordinary rule must exclude all CAR titles and the out-of-scope JARVIS branch");
   }
   if (car && (!car.conditions.includes("title ~= ^CAR-") ||
       !car.conditions.includes("label = car:active") ||
@@ -154,6 +156,11 @@ test("adversarial merge, queue, review, import and identity shortcuts are reject
   unauthorizedLabel.pull_request_rules.find(rule => rule.name === "Auto-merge only the active CAR in sequence")
     .conditions.push("label = automerge:approved");
   assert.notDeepEqual(violations(unauthorizedLabel), []);
+  const missingSequenceGuard = structuredClone(config);
+  missingSequenceGuard.pull_request_rules.find(rule => rule.name === "Auto-merge ordinary non-CAR GameHub changes")
+    .conditions = missingSequenceGuard.pull_request_rules.find(rule => rule.name === "Auto-merge ordinary non-CAR GameHub changes")
+    .conditions.filter(item => item !== "#commits-behind = 0");
+  assert.notDeepEqual(violations(missingSequenceGuard), []);
   const authorShortcut = structuredClone(config);
   authorShortcut.pull_request_rules[0].conditions.push("author = trusted-bot");
   assert.notDeepEqual(violations(authorShortcut), []);
