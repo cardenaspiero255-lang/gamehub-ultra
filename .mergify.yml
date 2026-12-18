@@ -1,4 +1,4 @@
-# GameHub Ultra — autofusión fail-closed, sin dependencias de Ultra Sentinel.
+# GameHub Ultra — autofusión fail-closed con gates nativos.
 # PRs ordinarios pueden fusionarse tras los gates nativos; los CAR requieren la etiqueta de secuencia activa.
 # Workflows, política, seguridad, OAuth, stores de cuenta y superficies privilegiadas siguen manuales.
 pull_request_rules:
@@ -47,6 +47,7 @@ pull_request_rules:
   - name: Auto-merge only the active CAR in sequence
     conditions:
       - "base = main"
+      - "#commits-behind = 0"
       - "-draft"
       - "-conflict"
       - "-from-fork"

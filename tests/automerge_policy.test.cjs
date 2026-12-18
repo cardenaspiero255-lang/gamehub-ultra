@@ -5,7 +5,8 @@ const fs = require("node:fs");
 const path = require("node:path");
 const yaml = require("js-yaml");
 
-const config = yaml.load(fs.readFileSync(path.resolve(".mergify.yml"), "utf8"));
+const policySource = fs.readFileSync(path.resolve(".mergify.yml"), "utf8");
+const config = yaml.load(policySource);
 const requiredChecks = ["build", "coverage", "quality"];
 const requiredConditions = [
   "base = main", "#commits-behind = 0", "-draft", "-conflict", "-from-fork",
@@ -178,5 +179,6 @@ test("the CAR agent follows the active queue and does not rely on legacy reviewe
   assert.match(carAgentInstructions, /No invoques Codex directamente/i);
   assert.match(carAgentInstructions, /workflows de revisión ya configurados/i);
   assert.doesNotMatch(carAgentInstructions, /Ultra Sentinel|pull_request_rules:\s*\[\]/i);
+  assert.doesNotMatch(policySource, /sentinel/i);
   assert.match(carAgentInstructions, /Nunca uses `automerge:approved`/);
 });

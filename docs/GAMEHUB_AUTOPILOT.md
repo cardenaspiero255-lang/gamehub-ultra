@@ -15,7 +15,7 @@ Ambas reglas exigen:
 
 La regla ordinaria excluye cualquier título que contenga `CAR-`, los títulos `JAR-` y la rama `feature/jarvis`; la regla CAR exige título que comience por `CAR-`, la etiqueta `car:active` y rechaza `car:blocked`. Así, un CAR futuro no se auto-fusiona solo por pasar CI si todavía no le corresponde su turno. El propietario mantiene un único CAR activo y bloquea los sucesores hasta que el anterior esté integrado en `main`. El agente copia `car:active` del issue al PR; si no puede hacerlo, deja el PR en draft. La etiqueta de secuencia no sustituye la verificación de los gates.
 
-No se utiliza ningún check, workflow, motor, reviewer ni herramienta de Ultra Sentinel. No se acepta `extends` externo, identidad del autor como autorización ni aprobaciones simuladas. La etiqueta CAR no sustituye los gates ni las protecciones de rama.
+No se utiliza ningún reviewer legado ni componente externo de control. No se acepta `extends` externo, identidad del autor como autorización ni aprobaciones simuladas. La etiqueta CAR no sustituye los gates ni las protecciones de rama.
 
 ## Alcance excluido de la autofusión
 
