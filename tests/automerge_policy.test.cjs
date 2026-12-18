@@ -16,8 +16,8 @@ const requiredConditions = [
   ...requiredChecks.map(name => "check-success = @github-actions/" + name),
 ];
 const allowedExamples = [
-  "app/src/main/java/com/cardenaspiero255/gamehubultra/feature/Feature.kt",
-  "app/src/test/java/com/cardenaspiero255/gamehubultra/FeatureTest.kt",
+  "app/src/main/java/com/cardenasp255/gamehubultra/feature/Feature.kt",
+  "app/src/test/java/com/cardenasp255/gamehubultra/FeatureTest.kt",
 ];
 const protectedExamples = [
   ".mergify.yml", ".github/workflows/android.yml", ".github/agents/carl.agent.md",
@@ -28,9 +28,10 @@ const protectedExamples = [
   "gradle/wrapper/gradle-wrapper.properties", "baseline-profile/build.gradle.kts",
   "package.json", "package-lock.json", "app/src/main/AndroidManifest.xml",
   "app/src/main/res/xml/network_security_config.xml",
-  "app/src/main/java/com/cardenaspiero255/gamehubultra/store/EpicAuthSecurity.kt",
-  "app/src/main/java/com/cardenaspiero255/gamehubultra/data/ConnectedGameAccountsStore.kt",
-  "app/src/main/java/com/cardenaspiero255/gamehubultra/data/SteamAccountVisibilityPolicy.kt",
+  "app/src/main/java/com/cardenasp255/gamehubultra/store/EpicAuthSecurity.kt",
+  "app/src/main/java/com/cardenasp255/gamehubultra/data/ConnectedGameAccountsStore.kt",
+  "app/src/main/java/com/cardenasp255/gamehubultra/data/SteamAccountVisibilityPolicy.kt",
+  "app/src/main/java/com/cardenasp255/gamehubultra/data/StoreLibraryStore.kt",
   "docs/SECURITY.md", "README.md",
 ];
 
@@ -73,8 +74,8 @@ function violations(candidate) {
     for (const condition of rule.conditions) {
       if (typeof condition !== "string") errors.push("non-string condition");
       else if (condition.startsWith("files ~= ")) errors.push("positive file selector forbidden");
-      else if (/^(?:-?author\b|author-email\b)/.test(condition)) errors.push("author identity forbidden");
-      else if (/^label\b/i.test(condition)) errors.push("label-based authorization forbidden");
+      else if (/^(?:-?author\\b|author-email\\b)/.test(condition)) errors.push("author identity forbidden");
+      else if (/^label\\b/i.test(condition)) errors.push("label-based authorization forbidden");
     }
     for (const file of protectedExamples) {
       if (allowsFile(rule, file)) errors.push("protected path allowed: " + file);
