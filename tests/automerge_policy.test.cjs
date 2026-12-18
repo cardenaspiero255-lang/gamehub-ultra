@@ -17,7 +17,7 @@ const requiredConditions = [
 ];
 const allowedExamples = [
   "app/src/main/java/com/cardenaspiero255/gamehubultra/feature/Feature.kt",
-  "app/src/test/java/com/cardenasp255/gamehubultra/FeatureTest.kt",
+  "app/src/test/java/com/cardenaspiero255/gamehubultra/FeatureTest.kt",
 ];
 const protectedExamples = [
   ".mergify.yml", ".github/workflows/android.yml", ".github/agents/carl.agent.md",
