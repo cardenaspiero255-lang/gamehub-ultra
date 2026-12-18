@@ -77,6 +77,14 @@ class AccountPrivacyRecoveryTest {
         assertFalse(report.contains("public-"))
     }
 
+    @Test fun exportUsesPluralLabelsWhenAPlatformHasMultipleAccountsAndTitles() {
+        val report = AccountPrivacyExport.create(
+            accounts = listOf(account("steam-1"), account("steam-2")),
+            cachedGames = listOf(game("g1", "steam-1"), game("g2", "steam-2"))
+        )
+        assertTrue(report.contains("Steam: 2 cuentas, 2 títulos en caché"))
+    }
+
     @Test fun exportNeverClaimsCachedTitlesAreAuthenticatedAndIgnoresOrphanCache() {
         val report = AccountPrivacyExport.create(
             accounts = listOf(account("own")),

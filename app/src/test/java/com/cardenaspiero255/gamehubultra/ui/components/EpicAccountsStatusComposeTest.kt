@@ -1,5 +1,20 @@
 package com.cardenaspiero255.gamehubultra.ui.components
 
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.Intent
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalContext
+import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
+import org.mockito.Mockito
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
+
 import androidx.compose.ui.test.junit4.createComposeRule
 import android.app.Activity
 import android.content.Context
@@ -156,4 +171,98 @@ class EpicAccountsStatusComposeTest {
             "Epic: caché local antigua; actualización requiere acceso Ecom autorizado."
         ).assertExists()
     }
+    @Test
+    fun exportSharesCountsOnlyReportThroughChooser() {
+        val captured = AtomicReference<Intent?>()
+        val appContext = ApplicationProvider.getApplicationContext<Context>()
+        val recordingContext = object : ContextWrapper(appContext) {
+            override fun startActivity(intent: Intent) {
+                captured.set(intent)
+            }
+        }
+        renderEpicAccount(cached = true, context = recordingContext)
+
+        composeRule.onNodeWithText("EXPORTAR INFORME SIN SECRETOS").performClick()
+        composeRule.waitUntil(5_000) { captured.get() != null }
+
+        val chooser = captured.get()
+        assertEquals(Intent.ACTION_CHOOSER, chooser?.action)
+        @Suppress("DEPRECATION")
+        val sendIntent = chooser?.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+        assertEquals(Intent.ACTION_SEND, sendIntent?.action)
+        assertEquals("text/plain", sendIntent?.type)
+        val report = sendIntent?.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
+        assertTrue(report.contains("Epic Games: 1 cuenta, 1 título en caché"))
+        assertFalse(report.contains("epic-ui-id"))
+        assertFalse(report.contains("TOPSECRET"))
+        assertFalse(report.contains("access_token"))
+        assertFalse(report.contains("refresh_token"))
+    }
+
+    @Test
+    fun exportFailureIsShownWhenNoShareActivityExists() {
+        val appContext = ApplicationProvider.getApplicationContext<Context>()
+        val unavailableShareContext = object : ContextWrapper(appContext) {
+            override fun startActivity(intent: Intent) {
+                throw ActivityNotFoundException("No share activity")
+            }
+        }
+        renderEpicAccount(context = unavailableShareContext)
+
+        composeRule.onNodeWithText("EXPORTAR INFORME SIN SECRETOS").performClick()
+        composeRule.onNodeWithText("No se pudo compartir el informe local.").assertExists()
+    }
+
+    @Test
+    fun disconnectFailureIsShownWhenAccountDisappearsBeforeCachePurge() {
+        val accounts = MutableStateFlow(listOf(account()))
+        renderEpicAccount(accountsFlow = accounts)
+
+        composeRule.onNodeWithText("DISCONNECT").performClick()
+        composeRule.onNodeWithText("BORRAR DATOS LOCALES").assertExists()
+        accounts.value = emptyList()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("BORRAR DATOS LOCALES").performClick()
+
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText(
+                "No se completó el borrado local. Reintenta la desconexión."
+            ).fetchSemanticsNodes().isNotEmpty()
+        }
+        Mockito.verify(library, Mockito.never()).removeForAccount("epic-1")
+    }
+
+    @Test
+    fun disconnectFailureIsShownWhenDurableCachePurgeThrows() {
+        Mockito.doThrow(IllegalStateException("disk unavailable"))
+            .\`when\`(library).removeForAccount("epic-1")
+        renderEpicAccount()
+
+        composeRule.onNodeWithText("DISCONNECT").performClick()
+        composeRule.onNodeWithText("BORRAR DATOS LOCALES").performClick()
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText(
+                "No se completó el borrado local. Reintenta la desconexión."
+            ).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    @Test
+    fun cancellationDuringDisconnectIsRethrownWithoutShowingFailure() {
+        val attempted = AtomicBoolean(false)
+        Mockito.doAnswer {
+            attempted.set(true)
+            throw CancellationException("cancelled")
+        }.\`when\`(library).removeForAccount("epic-1")
+        renderEpicAccount()
+
+        composeRule.onNodeWithText("DISCONNECT").performClick()
+        composeRule.onNodeWithText("BORRAR DATOS LOCALES").performClick()
+        composeRule.waitUntil(5_000) { attempted.get() }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(
+            "No se completó el borrado local. Reintenta la desconexión."
+        ).assertDoesNotExist()
+    }
+
 }
