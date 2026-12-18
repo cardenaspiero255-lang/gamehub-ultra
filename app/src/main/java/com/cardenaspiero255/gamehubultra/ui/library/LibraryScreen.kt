@@ -24,26 +24,30 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cardenaspiero255.gamehubultra.GameInfo
 import com.cardenaspiero255.gamehubultra.GameLauncher
 import com.cardenaspiero255.gamehubultra.GameLibrary
 import com.cardenaspiero255.gamehubultra.R
+import com.cardenaspiero255.gamehubultra.data.ConnectedGameAccountsStateRepository
 import com.cardenaspiero255.gamehubultra.data.GameSessionRecord
 import com.cardenaspiero255.gamehubultra.data.StoreLibraryGame
 import com.cardenaspiero255.gamehubultra.domain.PerformanceProfile
 import com.cardenaspiero255.gamehubultra.platform.RuntimeDiagnostics
 import com.cardenaspiero255.gamehubultra.ui.components.InstalledGameCarouselCard
 import com.cardenaspiero255.gamehubultra.ui.components.SelectedGameHero
-import com.cardenaspiero255.gamehubultra.ui.components.StoreLibrarySection
+import com.cardenaspiero255.gamehubultra.ui.components.UnifiedStoreLibrarySection
 import com.cardenaspiero255.gamehubultra.ui.layout.LibraryHeroLayout
 import com.cardenaspiero255.gamehubultra.ui.layout.LibraryLayoutPolicy
 import com.cardenaspiero255.gamehubultra.ui.library.state.LibraryCategory
@@ -64,6 +68,8 @@ internal fun LibraryScreen(
     recentGamePackages: List<String>,
     manualGamePackages: Set<String>,
     storeGames: List<StoreLibraryGame>,
+    allStoreGames: List<StoreLibraryGame>,
+    connectedAccountsRepository: ConnectedGameAccountsStateRepository,
     selectedProfile: PerformanceProfile,
     runtimeDiagnostics: RuntimeDiagnostics?,
     sessionHistory: List<GameSessionRecord>,
@@ -78,6 +84,16 @@ internal fun LibraryScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     val libraryStateHolder = rememberLibraryUiStateHolder()
     val libraryUiState = libraryStateHolder.state
+    val connectedAccounts by connectedAccountsRepository.accountsFlow()
+        .collectAsStateWithLifecycle(initialValue = emptyList())
+    val activeStoreAccountId by connectedAccountsRepository.activeAccountIdFlow()
+        .collectAsStateWithLifecycle(initialValue = null)
+    val connectionSummary = UnifiedLibraryConnectionSummaryFactory.create(
+        accounts = connectedAccounts,
+        activeAccountId = activeStoreAccountId,
+        cachedStoreGames = allStoreGames,
+        nowMillis = System.currentTimeMillis()
+    )
 
     LaunchedEffect(context, libraryUiState.refreshToken, manualGamePackages) {
         val discovery = withContext(Dispatchers.IO) {
@@ -149,14 +165,6 @@ internal fun LibraryScreen(
     val selectedGameExists = remember(result?.games, selectedGamePackage) {
         result?.games.orEmpty().any { game -> game.packageName == selectedGamePackage }
     }
-    val visibleStoreGames = remember(storeGames, libraryUiState.query) {
-        storeGames.filter { game ->
-            libraryUiState.query.isBlank() ||
-                game.title.contains(libraryUiState.query, ignoreCase = true) ||
-                game.platformGameId.contains(libraryUiState.query, ignoreCase = true)
-        }
-    }
-
     val configuration = LocalConfiguration.current
     val gridMetrics = remember(configuration.screenWidthDp) {
         LibraryLayoutPolicy.metricsForWidthDp(configuration.screenWidthDp)
@@ -172,6 +180,7 @@ internal fun LibraryScreen(
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = gridMetrics.minTileWidthDp.dp),
         modifier = modifier
+            .testTag("library-screen-grid")
             .fillMaxSize()
             .padding(
                 horizontal = GameHubUiTokens.compactHorizontalPadding,
@@ -519,7 +528,16 @@ internal fun LibraryScreen(
         }
 
         item(span = { GridItemSpan(maxLineSpan) }) {
-            StoreLibrarySection(games = visibleStoreGames)
+            UnifiedStoreLibrarySection(
+                installedGames = result?.games.orEmpty(),
+                cachedStoreGames = storeGames,
+                favoritePackages = favoriteGames,
+                recentPackages = recentGamePackages,
+                steamConnectionStatus = connectionSummary.steam,
+                epicConnectionStatus = connectionSummary.epic,
+                query = libraryUiState.query,
+                localFilter = libraryUiState.localFilter
+            )
         }
     }
 
