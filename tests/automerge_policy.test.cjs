@@ -168,6 +168,8 @@ test("the CAR agent follows the active queue and does not rely on legacy reviewe
   assert.match(carAgentInstructions, /Fixes #N/);
   assert.match(carAgentInstructions, /coverage.*90/);
   assert.match(carAgentInstructions, /Do not merge|No tienes autoridad para fusionar/i);
+  assert.match(carAgentInstructions, /No invoques Codex directamente/i);
+  assert.match(carAgentInstructions, /workflows de revisión ya configurados/i);
   assert.doesNotMatch(carAgentInstructions, /Ultra Sentinel|pull_request_rules:\s*\[\]/i);
   assert.match(carAgentInstructions, /Nunca uses `automerge:approved`/);
 });
