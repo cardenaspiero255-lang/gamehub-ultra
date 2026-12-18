@@ -1,9 +1,9 @@
 package com.cardenaspiero255.gamehubultra.ui.library
 
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.onNodeWithText
 import com.cardenaspiero255.gamehubultra.data.ConnectedGameAccount
@@ -62,7 +62,7 @@ class LibraryScreenConnectionSummaryComposeTest {
         }
 
         composeRule.waitForIdle()
-        composeRule.onNode(hasScrollAction()).performScrollToNode(
+        composeRule.onNodeWithTag("library-screen-grid").performScrollToNode(
             hasText("Sin biblioteca Steam local; inicia sesión para sincronizar.")
         )
         composeRule.onNodeWithText(
