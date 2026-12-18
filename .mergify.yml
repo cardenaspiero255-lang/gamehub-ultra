@@ -35,8 +35,8 @@ pull_request_rules:
       - "-files ~= ^app/src/main/AndroidManifest\\.xml$"
       - "-files ~= ^app/src/main/res/xml/"
       # OAuth, autenticación, cuentas y adaptadores de tiendas requieren revisión manual.
-      - "-files ~= ^app/src/main/java/com/gamehubultra/store/"
-      - "-files ~= ^app/src/main/java/com/cardenasp255/gamehubultra/store/"
+      - "-files ~= ^app/src/main/java/com/cardenaspiero255/gamehubultra/store/"
+      - "-files ~= ^app/src/main/java/com/cardenaspiero255/gamehubultra/data/(?:ConnectedGameAccountsStore|SteamAccountVisibilityPolicy)\\.kt$"
       - "-files ~= ^docs/SECURITY\\.md$"
       - "-files ~= ^README\\.md$"
     actions:
