@@ -81,6 +81,7 @@ def robolectric_mirror_contract_cases() -> None:
         "com.ibm.icu",
         "com.google.errorprone",
         "com.google.j2objc",
+        "com.abovevacant",
     )
     missing_groups = [
         group for group in required_mirror_groups
