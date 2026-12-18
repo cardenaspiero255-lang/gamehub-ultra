@@ -119,7 +119,7 @@ class EpicAccountsStatusComposeTest {
         renderEpicAccount(lastSync = 1L, cached = true)
         composeRule.onNodeWithText("REAUTENTICAR").assertExists()
         composeRule.onNodeWithText(
-            "Epic: caché local antigua; vuelve a iniciar sesión para actualizar."
+            "Epic: caché local antigua; actualización requiere acceso Ecom autorizado."
         ).assertExists()
     }
 
