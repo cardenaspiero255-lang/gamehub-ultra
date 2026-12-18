@@ -72,8 +72,8 @@ function violations(candidate) {
     for (const condition of rule.conditions) {
       if (typeof condition !== "string") errors.push("non-string condition");
       else if (condition.startsWith("files ~= ")) errors.push("positive file selector forbidden");
-      else if (/^(?:-?author\\b|author-email\\b)/.test(condition)) errors.push("author identity forbidden");
-      else if (/^label\\b/i.test(condition)) errors.push("label-based authorization forbidden");
+      else if (/^(?:-?author\b|author-email\b)/.test(condition)) errors.push("author identity forbidden");
+      else if (/^label\b/i.test(condition)) errors.push("label-based authorization forbidden");
     }
     for (const file of protectedExamples) {
       if (allowsFile(rule, file)) errors.push("protected path allowed: " + file);
