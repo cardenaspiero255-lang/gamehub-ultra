@@ -113,12 +113,7 @@ internal fun UnifiedStoreLibrarySection(
                         UnifiedLibrarySource.EPIC_GAMES.name to "Epic"
                     )
                 ) { (sourceId, label) ->
-                    FilterChip(
-                        modifier = Modifier.testTag("unified-source-${sourceId.lowercase()}"),
-                        selected = selectedSourceName == sourceId,
-                        onClick = { selectedSourceName = sourceId },
-                        label = { Text(label) }
-                    )
+                    FilterChip(modifier = Modifier.testTag("unified-source-${sourceId.lowercase()}"), selected = selectedSourceName == sourceId, onClick = { selectedSourceName = sourceId }, label = { Text(label) })
                 }
             }
             if (groups.isEmpty()) {
@@ -129,11 +124,7 @@ internal fun UnifiedStoreLibrarySection(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     items(groups, key = { it.key }) { group ->
-                        Surface(
-                            modifier = Modifier.size(215.dp, 114.dp),
-                            shape = MaterialTheme.shapes.medium,
-                            color = MaterialTheme.colorScheme.surfaceVariant
-                        ) {
+                        Surface(modifier = Modifier.size(215.dp, 114.dp), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceVariant) {
                             Column(
                                 modifier = Modifier.padding(8.dp),
                                 verticalArrangement = Arrangement.spacedBy(3.dp)
