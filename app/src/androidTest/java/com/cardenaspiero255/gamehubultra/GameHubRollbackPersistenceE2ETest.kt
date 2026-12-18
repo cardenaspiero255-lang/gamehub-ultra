@@ -26,7 +26,7 @@ import org.junit.runner.RunWith
 import java.util.UUID
 
 /**
- * CAR-29 / Ultra Sentinel #153:71 × #152:41
+ * CAR-29 rollback persistence regression coverage
  *
  * Android E2E persistence journey: user-approved proposal -> real SessionCoach
  * samples -> adaptive processing / injected event-storage failure -> rollback ->

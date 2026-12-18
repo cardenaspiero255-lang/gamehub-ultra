@@ -11,7 +11,7 @@ import kotlin.test.assertTrue
 
 /**
  * OMEGA concrete implementation checks for the finite contract:
- * .github/sentinel-contracts/voice-retry.omega.json
+ * Voice retry gate contract regression coverage
  *
  * This verifies real VoiceRecognitionRetryGate behavior, not an abstract model alone.
  * It does not prove Android vendor callbacks, no crashes or 100ms SLA.
