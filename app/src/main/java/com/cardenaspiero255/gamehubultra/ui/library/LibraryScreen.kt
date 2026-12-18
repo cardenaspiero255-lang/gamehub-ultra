@@ -29,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -179,6 +180,7 @@ internal fun LibraryScreen(
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = gridMetrics.minTileWidthDp.dp),
         modifier = modifier
+            .testTag("library-screen-grid")
             .fillMaxSize()
             .padding(
                 horizontal = GameHubUiTokens.compactHorizontalPadding,
