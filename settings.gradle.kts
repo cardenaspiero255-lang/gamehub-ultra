@@ -47,6 +47,8 @@ dependencyResolutionManagement {
                 includeGroup("com.ibm.icu")
                 includeGroup("com.google.errorprone")
                 includeGroup("com.google.j2objc")
+                // Sentry runtime pulls Epitaph; avoid Maven Central 429s across parallel shards.
+                includeGroup("com.abovevacant")
             }
         }
         mavenCentral()
