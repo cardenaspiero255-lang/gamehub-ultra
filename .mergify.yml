@@ -49,6 +49,7 @@ merge_protections_settings:
             - "-files ~= ^settings\\.gradle(?:\\.kts)?$"
             - "-files ~= ^baseline-profile/"
             - "-files ~= ^package(?:-lock)?\\.json$"
+            - "-files ~= ^tests/automerge_policy\\.test\\.cjs$"
             - "-files ~= ^app/src/main/AndroidManifest\\.xml$"
             - "-files ~= ^app/src/main/res/xml/"
             - "-files ~= ^app/src/main/java/com/cardenaspiero255/gamehubultra/store/"
