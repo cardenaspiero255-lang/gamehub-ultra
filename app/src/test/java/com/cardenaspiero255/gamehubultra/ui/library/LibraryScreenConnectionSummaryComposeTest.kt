@@ -72,7 +72,7 @@ class LibraryScreenConnectionSummaryComposeTest {
 
         activeAccountFlow.value = null
         composeRule.waitForIdle()
-        composeRule.onNode(hasScrollAction()).performScrollToNode(
+        composeRule.onNodeWithTag("library-screen-grid").performScrollToNode(
             hasText("Steam: cuenta vinculada; selecciona una cuenta Steam activa.")
         )
         composeRule.onNodeWithText(
