@@ -22,4 +22,23 @@ Mergify instalado **no significa** que exista una política segura de autofusió
 
 PR #195 (configuración segura sin autofusión) → PR #196 (webhook CAR, tras correcciones y pruebas) → despliegue controlado Supabase → verificación Copilot/Mergify → prueba integral Family Hunter PR #194, **con fusión manual para cambios privilegiados** → CAR restantes. Hasta probar el flujo de extremo a extremo, no declarar que los CAR avanzan autónomamente.
 
-El webhook de Supabase no está desplegado ni tiene credenciales verificadas. Los plugins de ChatGPT tampoco ejecutan trabajos continuos por sí mismos.
+La Edge Function `car-autopilot` está desplegada ACTIVE v7 (`verify_jwt=false`) y coincide byte por byte con `main`; la migración `car_autopilot_dispatch` figura aplicada y su tabla/RPC tiene RLS y grants restringidos a `service_role`. No se han verificado la presencia de secretos ni la configuración del webhook GitHub, y no hay prueba E2E de asignación Copilot. La tarea programada diaria de ChatGPT no es un worker continuo.
+
+
+## Estado operativo verificado — 17/12/2026
+
+- PR #195 (agente CAR), PR #196 (webhook CAR) y PR #194 (Family Hunter) están fusionados en `main`.
+- Para el SHA de integración `f940cbaec9825e86bc2b6d026d74c137602bb8f8`, `CAR Autopilot Webhook Tests` (run `38473206391`) y `Supabase Edge Tests` (run `38473206119`) pasaron. Esto valida las pruebas del código, no el despliegue ni la configuración externa.
+- Supabase: `car-autopilot` está ACTIVE v7 (`verify_jwt=false`) y sus dos archivos desplegados coinciden byte por byte con `main`. La migración `car_autopilot_dispatch` figura aplicada como versión `20261013220339`; RLS y permisos se verificaron en solo lectura. La presencia de secretos y la configuración de GitHub Webhooks no pudieron verificarse; no hay prueba E2E de asignación Copilot.
+- En GitHub aún no existen `car:ready`, `car:active` y `car:blocked`; no hay una cola CAR individual. El issue #281 es el issue individual actual de CAR-59, pero aún no tiene etiquetas de flujo.
+- La automatización programada diaria de ChatGPT «Avanzar GameHub hasta CAR-68» está habilitada en `America/Santiago`; no es un worker continuo ni reemplaza el webhook de GitHub.
+- Mergify sigue con `pull_request_rules: []`. No reactivar autofusión hasta demostrar procedencia autenticada del CAR y sesión enlazada al SHA exacto, controles para checks pendientes, y handoff humano de Copilot. Branch protection sigue siendo autoridad.
+
+## Activación pendiente — requiere intervención del propietario
+
+1. En Supabase, confirmar mediante una comprobación de existencia (sin leer valores) que `CAR_GITHUB_WEBHOOK_SECRET` y `CAR_GITHUB_COPILOT_USER_TOKEN` están configurados para `car-autopilot` y no vencidos. No exponerlos.
+2. En GitHub Settings → Webhooks, confirmar que existe el webhook con URL de `car-autopilot`, JSON, SSL verification y evento Issues únicamente; revisar las entregas recientes.
+3. Crear las etiquetas `car:active`, `car:ready` y `car:blocked` en Settings → Labels. Iniciar el primer CAR manualmente como `car:active`, asignar Copilot y preparar el sucesor como `car:ready` solo cuando sus dependencias estén fusionadas.
+4. Ejecutar prueba end-to-end controlada: cierre manual sin merge no despacha; CAR fusionado despacha exactamente el sucesor correcto; entregas paralelas no duplican asignaciones; secretos ausentes/incorrectos fallan cerrados.
+
+Sin esos pasos, la secuencia CAR-59..68 puede trabajarse por PR con la automatización diaria existente, pero no se debe afirmar que el despacho GitHub→Supabase→Copilot funciona autónomamente.
