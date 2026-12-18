@@ -1,25 +1,59 @@
-# GameHub Ultra — PR/CAR autopilot: estado de seguridad
+# GameHub Ultra — automatización CAR y política de integración
 
-## Estado actual
+## Política de autofusión
 
-**La autofusión Mergify está deshabilitada deliberadamente** (`pull_request_rules: []`). La configuración original del PR #195 tenía tres problemas confirmados por Codex: no autenticaba la procedencia de cada CAR y sesión Copilot contra el HEAD, podía fusionar mientras checks aplicables seguían pendientes y omitía la aprobación humana requerida para PR draft/workflows de Copilot. No se deben describir esos riesgos como resueltos por tener cuatro checks verdes.
+Mergify usa Merge Protections y Auto-Merge modernos, no la antigua automatización de acciones de merge:
 
-Las pruebas `tests/automerge_policy.test.cjs` bloquean de manera fail-closed las vías conocidas de activación de autofusión: `pull_request_rules[].actions.merge`, `actions.queue`, `merge_protections_settings.auto_merge_conditions`, variantes heredadas `auto_merge`, `queue_rules[].autoqueue` y `extends` (que puede importar reglas de otro repositorio). Se comprueba la **presencia** de cada clave, incluso con YAML `null` o `false`, y se prueban configuraciones adversariales: las pruebas no dependen solo de que la configuración actual esté vacía. Esto es una barrera de regresión; **no** es una autorización para reactivar la autofusión.
+1. **PRs ordinarios no CAR:** pueden autofusionarse mediante squash si están actualizados, no son JARVIS/roadmap legado y no tocan rutas protegidas.
+2. **PRs CAR:** solo pueden autofusionarse si el título comienza por `CAR-`, el PR tiene `car:active`, no tiene `car:blocked` y no toca rutas protegidas.
 
-Por decisión del propietario, **Codex no se utiliza en las nuevas revisiones de este proyecto hasta nueva orden**. Esta instrucción del repositorio no revoca por sí sola la GitHub App ni su configuración de revisiones en ChatGPT; esa desconexión debe efectuarse en los paneles de administración correspondientes. No desactivar ni suplantar otros revisores para simular auditorías independientes.
+Los cambios privilegiados y los PR fuera de esas categorías pueden fusionarse manualmente después de la revisión y de los gates comunes; no se autofusionan.
 
-Mergify instalado **no significa** que exista una política segura de autofusión. Los PR se revisan y fusionan explícitamente por el propietario una vez verificado el HEAD, la CI completa, las revisiones y las protecciones de `main`. Ningún label persistente autoriza un merge.
+El gate común de todos los PR que apuntan a `main` exige:
+- rama actualizada sin commits detrás (`#commits-behind = 0`), PR no draft, sin conflictos y sin fork;
+- cero hilos sin resolver y cero revisiones con cambios solicitados;
+- cero checks fallidos, obsoletos, cancelados o agotados por timeout;
+- los tres checks nativos de GameHub en éxito: `build`, `coverage` y `quality`.
 
-## Condiciones antes de reactivar cualquier autofusión
+Los cambios de `.mergify.yml`, su test y su workflow exigen además el check `Mergify Policy Regression`.
 
-1. Demostrar mediante un verificador independiente, con credenciales limitadas, que el PR fue generado para el issue CAR autorizado por la sesión Copilot delegada y que la autorización corresponde al **SHA actual**; identidad del bot, título, rama y etiquetas no son prueba suficiente.
-2. Enumerar y esperar **todos** los checks y workflows aplicables a los archivos modificados, incluyendo los que aún están `queued`, `pending` o `in_progress`; bloquear si falta evidencia, hay conflictos, hilos abiertos o revisiones P1/P2 sin corregir.
-3. Respetar el paso humano de GitHub para sacar de draft y aprobar ejecución de workflows de Copilot. No afirmar que esta etapa está completamente desatendida.
-4. Excluir archivos privilegiados (`.github/`, `.mergify.yml`, `supabase/`, Gradle, manifest, configuración de seguridad, scripts de despliegue) y PR del propietario. Mantener las protecciones de `main` sin bypass.
-5. Crear pruebas negativas para falsificación de procedencia, nuevos commits tras aprobación, checks pendientes/faltantes, archivos mixtos, PR draft y ejecución sin aprobación humana. Exigir CI verde y revisión independiente del HEAD antes de habilitar una nueva regla.
+La elegibilidad de Auto-Merge excluye cualquier título que contenga `CAR-`, títulos `JAR-`, ramas JARVIS/EVO/roadmap legado y cualquier ruta protegida del flujo ordinario. La rama CAR exige título que comience por `CAR-`, etiqueta `car:active` y rechaza `car:blocked`. Así, un CAR futuro no se auto-fusiona solo por pasar CI si todavía no le corresponde su turno. El propietario mantiene un único CAR activo y bloquea los sucesores hasta que el anterior esté integrado en `main`. El agente copia `car:active` del issue al PR; si no puede hacerlo, deja el PR en draft. La etiqueta de secuencia no sustituye la verificación de los gates.
 
-## Secuencia acordada
+No se utiliza ningún reviewer legado ni componente externo de control. No se acepta `extends` externo, identidad del autor como autorización ni aprobaciones simuladas. La etiqueta CAR no sustituye los gates ni las protecciones de rama.
 
-PR #195 (configuración segura sin autofusión) → PR #196 (webhook CAR, tras correcciones y pruebas) → despliegue controlado Supabase → verificación Copilot/Mergify → prueba integral Family Hunter PR #194, **con fusión manual para cambios privilegiados** → CAR restantes. Hasta probar el flujo de extremo a extremo, no declarar que los CAR avanzan autónomamente.
+## Alcance excluido de la autofusión
 
-El webhook de Supabase no está desplegado ni tiene credenciales verificadas. Los plugins de ChatGPT tampoco ejecutan trabajos continuos por sí mismos.
+Cualquier cambio que incluya uno de estos grupos queda fuera de Mergify y requiere revisión/fusión manual bajo la delegación del propietario:
+
+- `.github/`, `.githooks/`, `.mergify.yml`;
+- `supabase/`, `control-center/`, `scripts/`, `tools/`;
+- Gradle, wrapper, `baseline-profile/`, manifiesto Android y recursos XML de seguridad;
+- `package.json` y `package-lock.json`;
+- adaptadores de autenticación, OAuth, cuentas y tiendas;
+- almacenes de aislamiento por cuenta: `ConnectedGameAccountsStore.kt`, `SteamAccountVisibilityPolicy.kt` y `StoreLibraryStore.kt`;
+- `README.md` y `docs/SECURITY.md`.
+
+Los cambios mixtos también quedan excluidos. No se desactivan branch protections, no se saltan checks y no se generan aprobaciones o revisiones artificiales. CAR-60 toca almacenamiento de cuentas y biblioteca por cuenta, por lo que permanece en revisión/fusión manual.
+
+## Activación necesaria en Mergify y GitHub
+
+Mergify debe tener instalado su GitHub App y habilitado el producto **Merge Protections** para este repositorio. Después de fusionar esta política, el propietario debe añadir el check **Mergify Merge Protections** como required status check de `main`, seleccionando como fuente la GitHub App de Mergify. Sin ese check requerido, la política gobierna los merges hechos por Mergify, pero no bloquea un merge manual que la evite.
+
+La integración GitHub conectada no puede leer la configuración de branch protection (403). PR #279 ya está integrado; por tanto, la antigua afirmación de que main sigue bloqueado por checks Sentinel no está verificada como estado actual. Conservar los checks nativos requeridos `build`, `coverage` y `quality`, mantener las demás protecciones y no hacer bypass. No declarar la configuración comprobada hasta verla en GitHub Settings.
+
+## Pruebas y mantenimiento
+
+`tests/automerge_policy.test.cjs` valida ambas reglas, los tres gates nativos, las condiciones fail-closed, las rutas privilegiadas, la exclusión de CAR del flujo ordinario, el requisito `car:active` y el bloqueo `car:blocked`, además de configuraciones adversariales. El workflow `Mergify Policy Regression` ejecuta estas pruebas. Toda modificación de `.mergify.yml` debe actualizar y pasar estas pruebas.
+
+## Estado de la cola CAR — 18/12/2026
+
+- CAR-60 (#283) está activo.
+- CAR-61 a CAR-68 (#284–#291) están marcados `car:blocked`; solo el siguiente CAR se moverá a `car:ready` cuando su predecesor esté integrado.
+- Las etiquetas `car:active`, `car:ready` y `car:blocked` existen en el repositorio.
+- El webhook, la presencia/validez de los secretos y la asignación real de Copilot no se han verificado mediante una prueba end-to-end. Hasta completar esa prueba, los cambios de etiquetas y el avance de la cola deben hacerse de forma controlada; no afirmar que el despachador es autónomo.
+
+## Automatización CAR y certificación
+
+La política Mergify no demuestra que el despachador CAR funcione de extremo a extremo. Webhook, asignación de agente, ejecución, validación, cierre y despacho del siguiente CAR deben verificarse con evidencia real; no se infieren de que exista una Edge Function o un workflow.
+
+Cada CAR conserva TDD, Android Build, lint/calidad, JaCoCo de parche ≥90 % y revisiones aplicables en el SHA exacto. La integración técnica no equivale a certificación física. La campaña física conjunta continúa después de CAR-69.

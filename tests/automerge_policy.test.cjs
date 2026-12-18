@@ -4,168 +4,185 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const yaml = require("js-yaml");
-const config = yaml.load(fs.readFileSync(path.resolve(".mergify.yml"), "utf8"));
-const rules = config.pull_request_rules || [];
-const mergeRules = rules.filter(rule => rule.actions != null && Object.hasOwn(rule.actions, "merge"));
 
-// The policy is fail-closed: a future re-enablement needs independent approval.
-// YAML null, false or {} still count as a configured action/setting.
-function automaticMergePaths(candidate) {
-  const found = [];
-  // An imported Mergify configuration can carry merge/queue actions even if our rules are empty.
-  // Never accept an uninspectable external policy (including `extends: null`).
-  if (candidate && typeof candidate === "object" && !Array.isArray(candidate) && Object.hasOwn(candidate, "extends")) {
-    found.push("extends: imported policy not verified");
-  }
-  if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) {
-    return ["invalid root configuration"];
-  }
-  const pullRules = candidate.pull_request_rules ?? [];
-  if (!Array.isArray(pullRules)) return ["invalid pull_request_rules"];
-  for (const [i, rule] of pullRules.entries()) {
-    if (!rule || typeof rule !== "object" || Array.isArray(rule)) {
-      found.push("pull_request_rules[" + i + "]: invalid rule");
-      continue;
-    }
-    const actions = rule.actions;
-    if (actions === undefined) continue;
-    if (!actions || typeof actions !== "object" || Array.isArray(actions)) {
-      found.push("pull_request_rules[" + i + "].actions: invalid");
-      continue;
-    }
-    for (const kind of ["merge", "queue"]) {
-      if (Object.hasOwn(actions, kind)) found.push("pull_request_rules[" + i + "].actions." + kind);
-    }
-  }
-  for (const name of ["merge_protections_settings", "merge_protection_settings"]) {
-    if (!Object.hasOwn(candidate, name)) continue;
-    const settings = candidate[name];
-    if (!settings || typeof settings !== "object" || Array.isArray(settings)) {
-      found.push(name + ": invalid");
-      continue;
-    }
-    for (const key of ["auto_merge_conditions", "auto_merge"]) {
-      if (Object.hasOwn(settings, key)) found.push(name + "." + key);
-    }
-  }
-  if (Object.hasOwn(candidate, "queue_rules") && !Array.isArray(candidate.queue_rules)) {
-    found.push("queue_rules: invalid");
-  }
-  for (const [i, queue] of (Array.isArray(candidate.queue_rules) ? candidate.queue_rules : []).entries()) {
-    if (!queue || typeof queue !== "object" || Array.isArray(queue)) {
-      found.push("queue_rules[" + i + "]: invalid");
-    } else if (Object.hasOwn(queue, "autoqueue")) {
-      found.push("queue_rules[" + i + "].autoqueue");
-    }
-  }
-  return found;
+const policySource = fs.readFileSync(path.resolve(".mergify.yml"), "utf8");
+const config = yaml.load(policySource);
+const agentInstructions = fs.readFileSync(
+  path.resolve(".github/agents/gamehub-car-engineer.agent.md"), "utf8"
+);
+const workflowSource = fs.readFileSync(
+  path.resolve(".github/workflows/mergify-policy-regression.yml"), "utf8"
+);
+const requiredGates = [
+  "-draft", "-conflict", "-from-fork", "#commits-behind = 0",
+  "#review-threads-unresolved = 0", "#changes-requested-reviews-by = 0",
+  "#check-failure = 0", "#check-stale = 0", "#check-cancelled = 0",
+  "#check-timed-out = 0",
+  "check-success = @github-actions/build",
+  "check-success = @github-actions/coverage",
+  "check-success = @github-actions/quality",
+];
+const allowedExamples = [
+  "app/src/main/java/com/cardenaspiero255/gamehubultra/feature/Feature.kt",
+  "app/src/test/java/com/cardenaspiero255/gamehubultra/FeatureTest.kt",
+];
+const protectedExamples = [
+  ".mergify.yml", "tests/automerge_policy.test.cjs", ".github/workflows/android.yml", ".github/agents/gamehub-car-engineer.agent.md",
+  ".githooks/pre-commit", "supabase/functions/car-autopilot/index.ts",
+  "control-center/api/github.js", "scripts/release.sh", "tools/release.py",
+  "gradlew", "gradlew.bat", "gradle/libs.versions.toml",
+  "build.gradle.kts", "app/build.gradle.kts", "settings.gradle.kts",
+  "gradle/wrapper/gradle-wrapper.properties", "baseline-profile/build.gradle.kts",
+  "package.json", "package-lock.json", "app/src/main/AndroidManifest.xml",
+  "app/src/main/res/xml/network_security_config.xml",
+  "app/src/main/java/com/cardenaspiero255/gamehubultra/store/EpicAuthSecurity.kt",
+  "app/src/main/java/com/cardenaspiero255/gamehubultra/data/ConnectedGameAccountsStore.kt",
+  "app/src/main/java/com/cardenaspiero255/gamehubultra/data/SteamAccountVisibilityPolicy.kt",
+  "app/src/main/java/com/cardenaspiero255/gamehubultra/data/StoreLibraryStore.kt",
+  "docs/SECURITY.md", "README.md",
+];
+function isObject(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
 }
-
-test("detects all Mergify merge actions including null and empty options",()=>{
-  const hasMerge = rule => rule.actions != null && Object.hasOwn(rule.actions, "merge");
-  assert.equal(hasMerge({actions:{merge:null}}),true);
-  assert.equal(hasMerge({actions:{merge:{}}}),true);
-  assert.equal(hasMerge({actions:{merge:{method:"squash"}}}),true);
-  assert.equal(hasMerge({actions:{comment:{message:"ok"}}}),false);
-  assert.equal(hasMerge({actions:{}}),false);
-  assert.equal(hasMerge({}),false);
-});
-test("no automatic merge without SHA-bound authenticated CAR provenance and completed human handoff",()=>{
-  assert.equal(mergeRules.length,0,"unsafe Copilot auto-merge must remain disabled until provenance, all pending checks and human handoff are verified");
-});
-const required = ["build","coverage","read-only-review"];
-const permitted = [
-  "app/src/main/java/com/gamehub/Feature.kt",
-  "app/src/test/java/com/gamehub/FeatureTest.kt",
-  "app/src/androidTest/java/com/gamehub/FeatureTest.kt",
-];
-const forbidden = [
-  ".mergify.yml", ".github/workflows/ci.yml", ".github/agents/carl.agent.md",
-  ".github/ISSUE_TEMPLATE/car-agent.yml", ".githooks/pre-commit",
-  "supabase/config.toml", "supabase/functions/car-autopilot/handler.mjs",
-  "supabase/migrations/20261201_claim.sql", "package.json", "package-lock.json",
-  "app/src/main/AndroidManifest.xml", "app/src/main/res/xml/network_security_config.xml",
-  "app/build.gradle.kts", "build.gradle.kts", "settings.gradle.kts", "gradle.properties",
-  "baseline-profile/build.gradle.kts", "docs/SECURITY.md",
-  "control-center/api/github.js", "README.md", "scripts/run.cjs"
-];
-function allowsFile(rule, file) {
-  const excludes = rule.conditions.filter(x=>x.startsWith("-files ~= "));
-  return !excludes.some(x=>new RegExp(x.slice("-files ~= ".length)).test(file));
+function orBranches(conditions) {
+  const node = Array.isArray(conditions) ? conditions.find(x => isObject(x) && Array.isArray(x.or)) : null;
+  return node?.or ?? [];
 }
-test("Mergify always requires all four current-HEAD checks and unresolved threads = 0",()=>{
-  assert.equal(mergeRules.length,0);
-  for (const rule of mergeRules) {
-    assert.ok(rule.conditions.includes("-draft"));
-    assert.ok(rule.conditions.includes("-conflict"));
-    assert.ok(rule.conditions.includes("#review-threads-unresolved = 0"));
-    for (const n of required) assert.ok(rule.conditions.includes("check-success = @github-actions/"+n));
-  }
-});
-test("no rule can automatically merge any known governance or privileged file, including mixed changes",()=>{
-  for(const rule of mergeRules) for(const file of forbidden)
-    assert.equal(allowsFile(rule,file),false,rule.name+" wrongly permits "+file);
-  for(const rule of mergeRules) for(const file of forbidden)
-    assert.equal(permitted.every(p=>allowsFile(rule,p)) && allowsFile(rule,file),false,rule.name+" permitted mixed "+file);
-});
-test("rules still permit pure ordinary Android source and regression tests",()=>{
-  for(const rule of mergeRules) for(const file of permitted)
-    assert.equal(allowsFile(rule,file),true,rule.name+" blocks ordinary source "+file);
-});
-test("bot rule never accepts owner identity and requires narrowly scoped CAR branch and title",()=>{
-  const bot=mergeRules.find(x=>x.conditions.includes("author = copilot-swe-agent[bot]"));
-  assert.equal(bot,undefined);
-  if (!bot) return;
-  assert.ok(bot.conditions.includes("head ~= ^copilot/"));
-  assert.ok(bot.conditions.some(x=>x.startsWith("title ~= ^CAR-")));
-  assert.ok(!bot.conditions.includes("label = automerge:approved"));
-});
-
-test("owner PRs never auto-merge based on an old persistent approval label",()=>{
-  assert.equal(mergeRules.some(rule=>rule.conditions.includes("author = cardenaspiero255-lang")),false);
-});
-
-
-// Use adversarial YAML round-trips rather than inspecting only the real empty file:
-// otherwise future bypasses would pass the test suite vacuously.
-test("fail-closed: no Mergify merge, queue or auto-merge path exists", () => {
-  assert.deepEqual(automaticMergePaths(config), [], "Unsafe Mergify auto-merge path found");
-});
-const dangerousConfigurations = [
-  ["extends:external", {extends:"other-project",pull_request_rules:[]}],
-  ["extends:null", {extends:null,pull_request_rules:[]}],
-  ["merge:null", {pull_request_rules:[{name:"x",conditions:[],actions:{merge:null}}]}],
-  ["merge:{}", {pull_request_rules:[{name:"x",conditions:[],actions:{merge:{}}}]}],
-  ["queue:null", {pull_request_rules:[{name:"x",conditions:[],actions:{queue:null}}]}],
-  ["queue:{}", {pull_request_rules:[{name:"x",conditions:[],actions:{queue:{}}}]}],
-  ["mixed actions", {pull_request_rules:[{name:"x",conditions:[],actions:{comment:{message:"hi"},queue:null,merge:null}}]}],
-  ["queue in disabled rule", {pull_request_rules:[{name:"x",disabled:{reason:"paused"},conditions:[],actions:{queue:null}}]}],
-  ["auto_merge_conditions:true", {merge_protections_settings:{auto_merge_conditions:true}}],
-  ["auto_merge_conditions:list", {merge_protections_settings:{auto_merge_conditions:["label = ok"]}}],
-  ["auto_merge_conditions:null", {merge_protections_settings:{auto_merge_conditions:null}}],
-  ["auto_merge_conditions:false", {merge_protections_settings:{auto_merge_conditions:false}}],
-  ["auto_merge:legacy", {merge_protections_settings:{auto_merge:true}}],
-  ["auto_merge:singular settings", {merge_protection_settings:{auto_merge:true}}],
-  ["queue_rules.autoqueue:true", {queue_rules:[{name:"q",queue_conditions:[],autoqueue:true}]}],
-  ["queue_rules.autoqueue:null", {queue_rules:[{name:"q",queue_conditions:[],autoqueue:null}]}],
-  ["queue_rules.autoqueue:false", {queue_rules:[{name:"q",queue_conditions:[],autoqueue:false}]}],
-];
-for (const [name, candidate] of dangerousConfigurations) {
-  test("adversarial auto-merge configuration is rejected: " + name, () => {
-    const decoded = yaml.load(yaml.dump(candidate));
-    assert.notEqual(automaticMergePaths(decoded).length, 0, name + " escaped the guard");
+function branchConditions(branch) {
+  return isObject(branch) && Array.isArray(branch.and) ? branch.and : [];
+}
+function allowsFile(branch, file) {
+  const exclusions = branchConditions(branch).filter(x => typeof x === "string" && x.startsWith("-files ~= "));
+  return !exclusions.some(x => {
+    try { return new RegExp(x.slice("-files ~= ".length)).test(file); }
+    catch { return false; }
   });
 }
-test("benign comments and manual-only queues do not trigger the auto-merge guard", () => {
-  const safe = yaml.load(yaml.dump({
-    pull_request_rules:[{name:"comment",conditions:["base = main"],actions:{comment:{message:"ok"}}}],
-    queue_rules:[{name:"manual",queue_conditions:["label = manual"]}]
-  }));
-  assert.deepEqual(automaticMergePaths(safe), []);
-});
-test("invalid policy roots and action shapes fail closed", () => {
-  for (const candidate of [null, [], {pull_request_rules:"invalid"}, {queue_rules:{}},
-    {pull_request_rules:[{name:"x", actions:null}]}, {merge_protections_settings:null}]) {
-    assert.notEqual(automaticMergePaths(candidate).length, 0);
+function hasEvery(actual, required) {
+  return required.every(item => actual.includes(item));
+}
+function violations(candidate) {
+  const errors = [];
+  if (!isObject(candidate)) return ["invalid root"];
+  if (Object.hasOwn(candidate, "extends")) errors.push("extends is forbidden");
+  if (Object.hasOwn(candidate, "queue_rules")) errors.push("queue rules are not used");
+  if (Object.hasOwn(candidate, "pull_request_rules")) errors.push("deprecated pull_request_rules are forbidden");
+  if (Object.hasOwn(candidate, "merge_protection_settings")) errors.push("singular merge_protection_settings is invalid");
+  const protections = Array.isArray(candidate.merge_protections) ? candidate.merge_protections : [];
+  if (protections.length !== 2) errors.push("exactly two merge protection rules required");
+  const main = protections.find(x => x.name === "GameHub Ultra main merge gate");
+  const policy = protections.find(x => x.name === "Mergify policy regression");
+  if (!main || !policy) errors.push("required merge protection rule missing");
+  if (main) {
+    if (!Array.isArray(main.if) || !main.if.includes("base = main")) errors.push("main gate must apply to every PR targeting main");
+    if (!Array.isArray(main.success_conditions) || !hasEvery(main.success_conditions, requiredGates)) {
+      errors.push("main gate is missing a required native condition");
+    }
   }
+  if (policy) {
+    if (!Array.isArray(policy.if) || !policy.if.includes("base = main")) errors.push("policy regression gate must target main");
+    if (!policy.if.some(x => isObject(x) && Array.isArray(x.or) &&
+      x.or.includes("files ~= ^\\.mergify\\.yml$") &&
+      x.or.includes("files ~= ^tests/automerge_policy\\.test\\.cjs$"))) {
+      errors.push("policy regression gate must select policy and regression-test changes");
+    }
+    if (!Array.isArray(policy.success_conditions) ||
+        !policy.success_conditions.includes("check-success = @github-actions/Mergify Policy Regression")) {
+      errors.push("policy regression check is required");
+    }
+  }
+  const settings = candidate.merge_protections_settings;
+  if (!isObject(settings) || settings.auto_merge_conditions === undefined ||
+      !Array.isArray(settings.auto_merge_conditions)) errors.push("auto_merge_conditions list is required");
+  if (settings?.post_comment !== false) errors.push("policy status comments must remain disabled");
+  const auto = orBranches(settings?.auto_merge_conditions);
+  if (auto.length !== 2) errors.push("auto-merge must have exactly ordinary and active-CAR branches");
+  const ordinary = auto.find(b => branchConditions(b).includes("-title ~= CAR-"));
+  const car = auto.find(b => branchConditions(b).includes("title ~= ^CAR-"));
+  if (!ordinary) errors.push("ordinary auto-merge branch missing");
+  if (!car) errors.push("active CAR auto-merge branch missing");
+  for (const branch of auto) {
+    const conditions = branchConditions(branch);
+    if (!hasEvery(settings.auto_merge_conditions, [
+      "base = main", "-draft", "-conflict", "-from-fork", "#commits-behind = 0"
+    ])) errors.push("auto-merge scope must require main, ready, conflict-free, same-repo, current branch");
+    for (const condition of conditions) {
+      if (typeof condition !== "string") errors.push("nested auto condition must be a string");
+      else if (condition.startsWith("files ~= ")) errors.push("positive file selector forbidden");
+      else if (/^(?:-?author\b|author-email\b)/.test(condition)) errors.push("author identity forbidden");
+    }
+    for (const file of protectedExamples) if (allowsFile(branch, file)) errors.push("protected path auto-merge allowed: " + file);
+    for (const file of allowedExamples) if (!allowsFile(branch, file)) errors.push("ordinary source blocked: " + file);
+  }
+  if (ordinary) {
+    const c = branchConditions(ordinary);
+    if (!hasEvery(c, [
+      "-title ~= CAR-", "-title ~= ^JAR-",
+      "-head ~= ^(?:feature/jarvis|feature/evo-|docs/evo-|test/evo-|research/|roadmap/|block-)"
+    ])) errors.push("ordinary rule must exclude CAR, JARVIS, and legacy roadmap branches");
+  }
+  if (car && !hasEvery(branchConditions(car), [
+    "title ~= ^CAR-", "label = car:active", "-label = car:blocked"
+  ])) errors.push("CAR rule must require active queue label and reject blocked CARs");
+  if (settings?.auto_merge_conditions?.some(x => typeof x === "string" && /manual-reviewed|automerge:approved/.test(x))) {
+    errors.push("manual-only labels must never enable auto-merge");
+  }
+  if (policySourceHasLegacy(candidate)) errors.push("legacy pull_request_rules or Sentinel references forbidden");
+  return errors;
+}
+function policySourceHasLegacy(candidate) {
+  return /pull_request_rules|Ultra Sentinel/i.test(policySource);
+}
+
+test("Mergify uses modern Merge Protections and Auto-Merge, not deprecated workflow merge rules", () => {
+  assert.deepEqual(violations(config), []);
+});
+test("every main PR must satisfy current-head, review and native CI gates", () => {
+  const main = config.merge_protections.find(x => x.name === "GameHub Ultra main merge gate");
+  assert.ok(hasEvery(main.success_conditions, requiredGates));
+});
+test("policy changes require their dedicated regression check", () => {
+  const policy = config.merge_protections.find(x => x.name === "Mergify policy regression");
+  assert.ok(policy.if.includes("base = main"));
+  assert.ok(policy.success_conditions.includes("check-success = @github-actions/Mergify Policy Regression"));
+});
+test("auto-merge is limited to ordinary non-CAR and active CAR PRs", () => {
+  const branches = orBranches(config.merge_protections_settings.auto_merge_conditions);
+  assert.equal(branches.length, 2);
+  assert.ok(branches.some(b => branchConditions(b).includes("-title ~= CAR-")));
+  assert.ok(branches.some(b => branchConditions(b).includes("title ~= ^CAR-") &&
+    branchConditions(b).includes("label = car:active") &&
+    branchConditions(b).includes("-label = car:blocked")));
+});
+test("protected files and mixed changes remain manual-only", () => {
+  const branches = orBranches(config.merge_protections_settings.auto_merge_conditions);
+  for (const branch of branches) {
+    for (const file of protectedExamples) assert.equal(allowsFile(branch, file), false, file);
+    for (const file of allowedExamples) assert.equal(allowsFile(branch, file), true, file);
+  }
+});
+test("missing gates fail closed", () => {
+  const main = config.merge_protections.find(x => x.name === "GameHub Ultra main merge gate");
+  for (const gate of requiredGates) {
+    const candidate = structuredClone(config);
+    candidate.merge_protections.find(x => x.name === main.name).success_conditions =
+      candidate.merge_protections.find(x => x.name === main.name).success_conditions.filter(x => x !== gate);
+    assert.notDeepEqual(violations(candidate), [], "accepted missing gate: " + gate);
+  }
+});
+test("the CAR agent carries the active label and never self-authorizes", () => {
+  assert.match(agentInstructions, /car:active/);
+  assert.match(agentInstructions, /car:blocked/);
+  assert.match(agentInstructions, /Fixes #N/);
+  assert.match(agentInstructions, /coverage.*90/);
+  assert.match(agentInstructions, /No tienes autoridad para fusionar/i);
+  assert.match(agentInstructions, /No invoques Codex directamente/i);
+  assert.match(agentInstructions, /workflows de revisión ya configurados/i);
+  assert.match(agentInstructions, /Nunca uses `automerge:approved`/);
+  assert.doesNotMatch(agentInstructions, /Ultra Sentinel/i);
+  assert.doesNotMatch(policySource, /pull_request_rules|Ultra Sentinel/i);
+});
+test("the policy regression workflow publishes a unique named check", () => {
+  assert.match(workflowSource, /policy-regression:/);
+  assert.match(workflowSource, /name: Mergify Policy Regression/);
 });

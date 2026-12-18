@@ -16,7 +16,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test:
+  policy-regression:
+    name: Mergify Policy Regression
     runs-on: ubuntu-22.04
     timeout-minutes: 5
     steps:
@@ -26,5 +27,5 @@ jobs:
           persist-credentials: false
       - name: Install pinned YAML parser dependencies
         run: npm ci --ignore-scripts --no-audit --no-fund
-      - name: Check auto-merge policy against privileged and mixed files
+      - name: Validate modern Mergify merge protections and active CAR sequencing
         run: node --test tests/automerge_policy.test.cjs
