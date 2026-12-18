@@ -27,7 +27,7 @@ const allowedExamples = [
   "app/src/test/java/com/cardenaspiero255/gamehubultra/FeatureTest.kt",
 ];
 const protectedExamples = [
-  ".mergify.yml", ".github/workflows/android.yml", ".github/agents/gamehub-car-engineer.agent.md",
+  ".mergify.yml", "tests/automerge_policy.test.cjs", ".github/workflows/android.yml", ".github/agents/gamehub-car-engineer.agent.md",
   ".githooks/pre-commit", "supabase/functions/car-autopilot/index.ts",
   "control-center/api/github.js", "scripts/release.sh", "tools/release.py",
   "gradlew", "gradlew.bat", "gradle/libs.versions.toml",
