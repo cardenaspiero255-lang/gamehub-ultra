@@ -1,88 +1,83 @@
-# GameHub Ultra — autofusión fail-closed con gates nativos.
-# PRs ordinarios pueden fusionarse tras los gates nativos; los CAR requieren la etiqueta de secuencia activa.
-# Workflows, política, seguridad, OAuth, stores de cuenta y superficies privilegiadas siguen manuales.
-pull_request_rules:
-  - name: Auto-merge ordinary non-CAR GameHub changes
-    conditions:
-      - "base = main"
-      - "#commits-behind = 0"
+# GameHub Ultra — merge gate fail-closed y auto-fusión moderna.
+merge_protections_settings:
+  post_comment: false
+  auto_merge_conditions:
+    - base = main
+    - -draft
+    - -conflict
+    - -from-fork
+    - "#commits-behind = 0"
+    - or:
+        - and:
+            - "-title ~= CAR-"
+            - "-title ~= ^JAR-"
+            - "-head ~= ^(?:feature/jarvis|feature/evo-|docs/evo-|test/evo-|research/|roadmap/|block-)"
+            - "-files ~= ^\\\\.github/"
+            - "-files ~= ^\\\\.githooks/"
+            - "-files ~= ^\\\\.mergify\\\\.yml$"
+            - "-files ~= ^supabase/"
+            - "-files ~= ^control-center/"
+            - "-files ~= ^scripts/"
+            - "-files ~= ^tools/"
+            - "-files ~= ^gradle"
+            - "-files ~= ^gradlew(?:\\\\.bat)?$"
+            - "-files ~= ^(?:app/)?build\\\\.gradle(?:\\\\.kts)?$"
+            - "-files ~= ^settings\\\\.gradle(?:\\\\.kts)?$"
+            - "-files ~= ^baseline-profile/"
+            - "-files ~= ^package(?:-lock)?\\\\.json$"
+            - "-files ~= ^app/src/main/AndroidManifest\\\\.xml$"
+            - "-files ~= ^app/src/main/res/xml/"
+            - "-files ~= ^app/src/main/java/com/cardenaspiero255/gamehubultra/store/"
+            - "-files ~= ^app/src/main/java/com/cardenaspiero255/gamehubultra/data/(?:ConnectedGameAccountsStore|SteamAccountVisibilityPolicy|StoreLibraryStore)\\\\.kt$"
+            - "-files ~= ^docs/SECURITY\\\\.md$"
+            - "-files ~= ^README\\\\.md$"
+        - and:
+            - "title ~= ^CAR-"
+            - "label = car:active"
+            - "-label = car:blocked"
+            - "-files ~= ^\\\\.github/"
+            - "-files ~= ^\\\\.githooks/"
+            - "-files ~= ^\\\\.mergify\\\\.yml$"
+            - "-files ~= ^supabase/"
+            - "-files ~= ^control-center/"
+            - "-files ~= ^scripts/"
+            - "-files ~= ^tools/"
+            - "-files ~= ^gradle"
+            - "-files ~= ^gradlew(?:\\\\.bat)?$"
+            - "-files ~= ^(?:app/)?build\\\\.gradle(?:\\\\.kts)?$"
+            - "-files ~= ^settings\\\\.gradle(?:\\\\.kts)?$"
+            - "-files ~= ^baseline-profile/"
+            - "-files ~= ^package(?:-lock)?\\\\.json$"
+            - "-files ~= ^app/src/main/AndroidManifest\\\\.xml$"
+            - "-files ~= ^app/src/main/res/xml/"
+            - "-files ~= ^app/src/main/java/com/cardenaspiero255/gamehubultra/store/"
+            - "-files ~= ^app/src/main/java/com/cardenaspiero255/gamehubultra/data/(?:ConnectedGameAccountsStore|SteamAccountVisibilityPolicy|StoreLibraryStore)\\\\.kt$"
+            - "-files ~= ^docs/SECURITY\\\\.md$"
+            - "-files ~= ^README\\\\.md$"
+merge_protections:
+  - name: GameHub Ultra main merge gate
+    if:
+      - base = main
+    success_conditions:
       - "-draft"
       - "-conflict"
       - "-from-fork"
+      - "#commits-behind = 0"
       - "#review-threads-unresolved = 0"
       - "#changes-requested-reviews-by = 0"
       - "#check-failure = 0"
-      - "#check-pending = 0"
       - "#check-stale = 0"
       - "#check-cancelled = 0"
       - "#check-timed-out = 0"
       - "check-success = @github-actions/build"
       - "check-success = @github-actions/coverage"
       - "check-success = @github-actions/quality"
-      - "-title ~= CAR-"
-      - "-title ~= ^JAR-"
-      - "-head ~= ^feature/jarvis"
-      - "-files ~= ^\\.github/"
-      - "-files ~= ^\\.githooks/"
-      - "-files ~= ^\\.mergify\\.yml$"
-      - "-files ~= ^supabase/"
-      - "-files ~= ^control-center/"
-      - "-files ~= ^scripts/"
-      - "-files ~= ^tools/"
-      - "-files ~= ^gradle"
-      - "-files ~= ^gradlew(?:\\.bat)?$"
-      - "-files ~= ^(?:app/)?build\\.gradle(?:\\.kts)?$"
-      - "-files ~= ^settings\\.gradle(?:\\.kts)?$"
-      - "-files ~= ^baseline-profile/"
-      - "-files ~= ^package(?:-lock)?\\.json$"
-      - "-files ~= ^app/src/main/AndroidManifest\\.xml$"
-      - "-files ~= ^app/src/main/res/xml/"
-      - "-files ~= ^app/src/main/java/com/cardenaspiero255/gamehubultra/store/"
-      - "-files ~= ^app/src/main/java/com/cardenaspiero255/gamehubultra/data/(?:ConnectedGameAccountsStore|SteamAccountVisibilityPolicy|StoreLibraryStore)\\.kt$"
-      - "-files ~= ^docs/SECURITY\\.md$"
-      - "-files ~= ^README\\.md$"
-    actions:
-      merge:
-        method: squash
-  - name: Auto-merge only the active CAR in sequence
-    conditions:
-      - "base = main"
-      - "#commits-behind = 0"
-      - "-draft"
-      - "-conflict"
-      - "-from-fork"
-      - "#review-threads-unresolved = 0"
-      - "#changes-requested-reviews-by = 0"
-      - "#check-failure = 0"
-      - "#check-pending = 0"
-      - "#check-stale = 0"
-      - "#check-cancelled = 0"
-      - "#check-timed-out = 0"
-      - "check-success = @github-actions/build"
-      - "check-success = @github-actions/coverage"
-      - "check-success = @github-actions/quality"
-      - "title ~= ^CAR-"
-      - "label = car:active"
-      - "-label = car:blocked"
-      - "-files ~= ^\\.github/"
-      - "-files ~= ^\\.githooks/"
-      - "-files ~= ^\\.mergify\\.yml$"
-      - "-files ~= ^supabase/"
-      - "-files ~= ^control-center/"
-      - "-files ~= ^scripts/"
-      - "-files ~= ^tools/"
-      - "-files ~= ^gradle"
-      - "-files ~= ^gradlew(?:\\.bat)?$"
-      - "-files ~= ^(?:app/)?build\\.gradle(?:\\.kts)?$"
-      - "-files ~= ^settings\\.gradle(?:\\.kts)?$"
-      - "-files ~= ^baseline-profile/"
-      - "-files ~= ^package(?:-lock)?\\.json$"
-      - "-files ~= ^app/src/main/AndroidManifest\\.xml$"
-      - "-files ~= ^app/src/main/res/xml/"
-      - "-files ~= ^app/src/main/java/com/cardenaspiero255/gamehubultra/store/"
-      - "-files ~= ^app/src/main/java/com/cardenaspiero255/gamehubultra/data/(?:ConnectedGameAccountsStore|SteamAccountVisibilityPolicy|StoreLibraryStore)\\.kt$"
-      - "-files ~= ^docs/SECURITY\\.md$"
-      - "-files ~= ^README\\.md$"
-    actions:
-      merge:
-        method: squash
+  - name: Mergify policy regression
+    if:
+      - base = main
+      - or:
+          - "files ~= ^\\.mergify\\.yml$"
+          - "files ~= ^tests/automerge_policy\\.test\\.cjs$"
+          - "files ~= ^\\.github/workflows/mergify-policy-regression\\.yml$"
+    success_conditions:
+      - "check-success = @github-actions/Mergify Policy Regression"

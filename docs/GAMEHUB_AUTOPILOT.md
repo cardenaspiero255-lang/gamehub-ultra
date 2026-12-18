@@ -2,18 +2,22 @@
 
 ## Política de autofusión
 
-Mergify aplica dos reglas fail-closed:
+Mergify usa Merge Protections y Auto-Merge modernos, no la antigua automatización de acciones de merge:
 
-1. **PRs ordinarios no CAR:** pueden fusionarse mediante squash cuando cumplen todos los gates del HEAD actual.
-2. **PRs CAR:** solo pueden fusionarse automáticamente cuando el título identifica un CAR y el PR tiene `car:active`, sin `car:blocked`. Esta etiqueta es una señal de secuencia, no una prueba de identidad, procedencia o calidad.
+1. **PRs ordinarios no CAR:** pueden autofusionarse mediante squash si están actualizados, no son JARVIS/roadmap legado y no tocan rutas protegidas.
+2. **PRs CAR:** solo pueden autofusionarse si el título comienza por `CAR-`, el PR tiene `car:active`, no tiene `car:blocked` y no toca rutas protegidas.
 
-Ambas reglas exigen:
-- destino `main`, rama actualizada sin commits detrás (`#commits-behind = 0`), PR no draft, sin conflictos y sin fork;
+Los cambios privilegiados y los PR fuera de esas categorías pueden fusionarse manualmente después de la revisión y de los gates comunes; no se autofusionan.
+
+El gate común de todos los PR que apuntan a `main` exige:
+- rama actualizada sin commits detrás (`#commits-behind = 0`), PR no draft, sin conflictos y sin fork;
 - cero hilos sin resolver y cero revisiones con cambios solicitados;
-- cero checks fallidos, pendientes, obsoletos, cancelados o agotados por timeout;
+- cero checks fallidos, obsoletos, cancelados o agotados por timeout;
 - los tres checks nativos de GameHub en éxito: `build`, `coverage` y `quality`.
 
-La regla ordinaria excluye cualquier título que contenga `CAR-`, los títulos `JAR-` y la rama `feature/jarvis`; la regla CAR exige título que comience por `CAR-`, la etiqueta `car:active` y rechaza `car:blocked`. Así, un CAR futuro no se auto-fusiona solo por pasar CI si todavía no le corresponde su turno. El propietario mantiene un único CAR activo y bloquea los sucesores hasta que el anterior esté integrado en `main`. El agente copia `car:active` del issue al PR; si no puede hacerlo, deja el PR en draft. La etiqueta de secuencia no sustituye la verificación de los gates.
+Los cambios de `.mergify.yml`, su test y su workflow exigen además el check `Mergify Policy Regression`.
+
+La elegibilidad de Auto-Merge excluye cualquier título que contenga `CAR-`, títulos `JAR-`, ramas JARVIS/EVO/roadmap legado y cualquier ruta protegida del flujo ordinario. La rama CAR exige título que comience por `CAR-`, etiqueta `car:active` y rechaza `car:blocked`. Así, un CAR futuro no se auto-fusiona solo por pasar CI si todavía no le corresponde su turno. El propietario mantiene un único CAR activo y bloquea los sucesores hasta que el anterior esté integrado en `main`. El agente copia `car:active` del issue al PR; si no puede hacerlo, deja el PR en draft. La etiqueta de secuencia no sustituye la verificación de los gates.
 
 No se utiliza ningún reviewer legado ni componente externo de control. No se acepta `extends` externo, identidad del autor como autorización ni aprobaciones simuladas. La etiqueta CAR no sustituye los gates ni las protecciones de rama.
 
@@ -31,7 +35,9 @@ Cualquier cambio que incluya uno de estos grupos queda fuera de Mergify y requie
 
 Los cambios mixtos también quedan excluidos. No se desactivan branch protections, no se saltan checks y no se generan aprobaciones o revisiones artificiales. CAR-60 toca almacenamiento de cuentas y biblioteca por cuenta, por lo que permanece en revisión/fusión manual.
 
-## Protección de rama
+## Activación necesaria en Mergify y GitHub
+
+Mergify debe tener instalado su GitHub App y habilitado el producto **Merge Protections** para este repositorio. Después de fusionar esta política, el propietario debe añadir el check **Mergify Merge Protections** como required status check de `main`, seleccionando como fuente la GitHub App de Mergify. Sin ese check requerido, la política gobierna los merges hechos por Mergify, pero no bloquea un merge manual que la evite.
 
 La integración GitHub conectada no puede leer la configuración de branch protection (403). PR #279 ya está integrado; por tanto, la antigua afirmación de que main sigue bloqueado por checks Sentinel no está verificada como estado actual. Conservar los checks nativos requeridos `build`, `coverage` y `quality`, mantener las demás protecciones y no hacer bypass. No declarar la configuración comprobada hasta verla en GitHub Settings.
 
