@@ -231,7 +231,7 @@ class EpicAccountsStatusComposeTest {
         val accounts = MutableStateFlow(listOf(account()))
         renderEpicAccount(accountsFlow = accounts)
 
-        composeRule.onNodeWithText("DISCONNECT").performClick()
+        composeRule.onNodeWithText(ApplicationProvider.getApplicationContext<Context>().getString(R.string.remove_game)).performClick()
         composeRule.onNodeWithText("BORRAR DATOS LOCALES").assertExists()
         accounts.value = emptyList()
         composeRule.waitForIdle()
@@ -251,7 +251,7 @@ class EpicAccountsStatusComposeTest {
             .\`when\`(library).removeForAccount("epic-1")
         renderEpicAccount()
 
-        composeRule.onNodeWithText("DISCONNECT").performClick()
+        composeRule.onNodeWithText(ApplicationProvider.getApplicationContext<Context>().getString(R.string.remove_game)).performClick()
         composeRule.onNodeWithText("BORRAR DATOS LOCALES").performClick()
         composeRule.waitUntil(5_000) {
             composeRule.onAllNodesWithText(
@@ -269,7 +269,7 @@ class EpicAccountsStatusComposeTest {
         }.\`when\`(library).removeForAccount("epic-1")
         renderEpicAccount()
 
-        composeRule.onNodeWithText("DISCONNECT").performClick()
+        composeRule.onNodeWithText(ApplicationProvider.getApplicationContext<Context>().getString(R.string.remove_game)).performClick()
         composeRule.onNodeWithText("BORRAR DATOS LOCALES").performClick()
         composeRule.waitUntil(5_000) { attempted.get() }
         composeRule.waitForIdle()
@@ -331,7 +331,7 @@ class EpicAccountsStatusComposeTest {
         val accountsFlow = MutableStateFlow(listOf(account))
         val rendered = renderEpicAccount(accountsFlow = accountsFlow)
 
-        composeRule.onNodeWithText("DISCONNECT").performClick()
+        composeRule.onNodeWithText(ApplicationProvider.getApplicationContext<Context>().getString(R.string.remove_game)).performClick()
         composeRule.onNodeWithText("BORRAR DATOS LOCALES").assertExists()
         accountsFlow.value = emptyList()
         composeRule.waitForIdle()
@@ -351,7 +351,7 @@ class EpicAccountsStatusComposeTest {
         Mockito.doThrow(IllegalStateException("disk unavailable"))
             .`when`(rendered.library).removeForAccount("epic-ui-id")
 
-        composeRule.onNodeWithText("DISCONNECT").performClick()
+        composeRule.onNodeWithText(ApplicationProvider.getApplicationContext<Context>().getString(R.string.remove_game)).performClick()
         composeRule.onNodeWithText("BORRAR DATOS LOCALES").performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodesWithText(
@@ -369,7 +369,7 @@ class EpicAccountsStatusComposeTest {
             throw CancellationException("cancelled")
         }.`when`(rendered.library).removeForAccount("epic-ui-id")
 
-        composeRule.onNodeWithText("DISCONNECT").performClick()
+        composeRule.onNodeWithText(ApplicationProvider.getApplicationContext<Context>().getString(R.string.remove_game)).performClick()
         composeRule.onNodeWithText("BORRAR DATOS LOCALES").performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) { attempted.get() }
         composeRule.waitForIdle()
