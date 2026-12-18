@@ -1,7 +1,44 @@
-# GameHub Ultra — fail-closed PR policy.
-# Automatic merges are intentionally disabled pending:
-# (1) cryptographically or API-verifiable CAR assignment/session provenance tied to HEAD SHA;
-# (2) every applicable required and pending GitHub check reaching success;
-# (3) mandatory human Copilot draft/workflow approval handoff.
-# GitHub branch protection remains authoritative. PRs require explicit verified manual merge.
-pull_request_rules: []
+# GameHub Ultra — autofusión fail-closed, sin dependencias de Ultra Sentinel.
+# Solo PRs ordinarios de código/tests pueden fusionarse automáticamente.
+# Los cambios de workflows, seguridad, configuración y autenticación siguen manuales.
+pull_request_rules:
+  - name: Auto-merge ordinary GameHub changes after all native gates pass
+    conditions:
+      - "base = main"
+      - "-draft"
+      - "-conflict"
+      - "-from-fork"
+      - "#review-threads-unresolved = 0"
+      - "#changes-requested-reviews-by = 0"
+      - "#check-failure = 0"
+      - "#check-pending = 0"
+      - "#check-stale = 0"
+      - "#check-cancelled = 0"
+      - "#check-timed-out = 0"
+      - "check-success = @github-actions/build"
+      - "check-success = @github-actions/coverage"
+      - "check-success = @github-actions/quality"
+      # Excluir workflows, automatización, políticas y cualquier superficie privilegiada.
+      - "-files ~= ^\\.github/"
+      - "-files ~= ^\\.githooks/"
+      - "-files ~= ^\\.mergify\\.yml$"
+      - "-files ~= ^supabase/"
+      - "-files ~= ^control-center/"
+      - "-files ~= ^scripts/"
+      - "-files ~= ^tools/"
+      - "-files ~= ^gradle"
+      - "-files ~= ^gradlew(?:\\.bat)?$"
+      - "-files ~= ^(?:app/)?build\\.gradle(?:\\.kts)?$"
+      - "-files ~= ^settings\\.gradle(?:\\.kts)?$"
+      - "-files ~= ^baseline-profile/"
+      - "-files ~= ^package(?:-lock)?\\.json$"
+      - "-files ~= ^app/src/main/AndroidManifest\\.xml$"
+      - "-files ~= ^app/src/main/res/xml/"
+      # OAuth, autenticación, cuentas y adaptadores de tiendas requieren revisión manual.
+      - "-files ~= ^app/src/main/java/com/gamehubultra/store/"
+      - "-files ~= ^app/src/main/java/com/cardenaspiero255/gamehubultra/store/"
+      - "-files ~= ^docs/SECURITY\\.md$"
+      - "-files ~= ^README\\.md$"
+    actions:
+      merge:
+        method: squash
