@@ -6,6 +6,8 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.activity.result.ActivityResultRegistryOwner
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -80,7 +82,8 @@ class EpicAccountsStatusComposeTest {
         Mockito.`when`(library.getAll()).thenReturn(games)
         val changeEvents = AtomicInteger(0)
         composeRule.setContent {
-            hostActivity = LocalActivity.current
+            val activity = LocalActivity.current
+            hostActivity = activity
             if (context == null) {
                 ConnectedAccountsCard(
                     accountsRepository = accounts,
@@ -88,7 +91,12 @@ class EpicAccountsStatusComposeTest {
                     onStoreConnectionChanged = { changeEvents.incrementAndGet() }
                 )
             } else {
-                CompositionLocalProvider(LocalContext provides context) {
+                val registryOwner = activity as? ActivityResultRegistryOwner
+                    ?: error("Compose test activity must provide ActivityResultRegistryOwner")
+                CompositionLocalProvider(
+                    LocalContext provides context,
+                    LocalActivityResultRegistryOwner provides registryOwner
+                ) {
                     ConnectedAccountsCard(
                         accountsRepository = accounts,
                         storeLibraryRepository = library,
